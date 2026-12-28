@@ -1,0 +1,358 @@
+main {
+  display: grid;
+  grid-template-columns: clamp(165px, 16vw, 250px) minmax(0, 1fr) clamp(
+      195px,
+      19vw,
+      290px
+    );
+  grid-template-rows: 60px minmax(345px, 1fr) auto;
+  gap: 2px;
+  height: 100dvh;
+}
+header,
+aside,
+footer {
+  background: #161b22;
+  padding: 18px;
+}
+header,
+footer {
+  grid-column: 1/-1;
+}
+header,
+footer div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  justify-content: space-between;
+}
+strong {
+  color: #ffae66;
+  letter-spacing: 1.6px;
+  font-size: 13px;
+}
+header span,
+small,
+p {
+  color: #aab5c0;
+}
+small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+h2 {
+  margin: 4px 0 24px;
+  font-size: 13px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+}
+aside {
+  overflow: auto;
+}
+aside button {
+  text-align: left;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 14px;
+}
+.active {
+  background: #412e24;
+  border-color: #ffae66;
+  color: #ffd1a6;
+}
+.primary {
+  background: #ffae66;
+  color: #1d1711;
+  font-weight: 650;
+  border: 0;
+}
+label {
+  display: block;
+  margin-bottom: 12px;
+}
+label output {
+  float: right;
+  color: #ffae66;
+}
+p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+section {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+section small {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  background: #10151dcb;
+  color: white;
+  padding: 7px 10px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+footer output {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+footer span {
+  flex: 1;
+  border: 1px solid #344651;
+  background: #233641;
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  main {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  header span,
+  aside p {
+    display: none;
+  }
+  aside {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    padding: 8px;
+  }
+  aside h2 {
+    display: none;
+  }
+  aside button {
+    padding: 7px;
+    margin: 0;
+  }
+  section {
+    height: 48vh;
+    order: 2;
+  }
+  header {
+    order: 0;
+  }
+  aside {
+    order: 1;
+  }
+  footer {
+    order: 3;
+    padding: 10px;
+  }
+  .inspector {
+    order: 4;
+    display: block;
+    padding: 18px;
+  }
+}
+.tools {
+  display: flex;
+  gap: 3px;
+}
+.tools button,
+.pose button {
+  text-align: center;
+  font-size: 12px;
+  padding: 7px 1px;
+  flex: 1;
+}
+.tools kbd {
+  display: block;
+  color: #f7b87b;
+  margin-top: 4px;
+}
+.pose {
+  margin: 6px 0 18px;
+  border-bottom: 1px solid #344651;
+}
+.pose label {
+  display: grid;
+  grid-template-columns: 14px 1fr 51px;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: #fd8971;
+}
+.pose label:nth-of-type(2) {
+  color: #a3df99;
+}
+.pose label:nth-of-type(3) {
+  color: #8ebfff;
+}
+.pose input {
+  min-width: 0;
+  margin: 6px 0;
+}
+.pose output {
+  text-align: right;
+  font: 12px monospace;
+  color: white;
+}
+.pose button {
+  width: 48%;
+  margin: 8px 2% 10px 0;
+}
+
+/* Topbar */
+
+.topbar-actions,
+.layout-controls {
+  display: flex;
+  align-items: center;
+}
+
+.topbar-actions {
+  gap: var(--space-lg);
+}
+
+.layout-controls {
+  gap: var(--space-xs);
+}
+
+.layout-controls button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--studio-text-muted);
+}
+
+.layout-controls button:hover {
+  background: var(--studio-hover);
+  color: var(--studio-text);
+}
+
+.layout-controls button[aria-pressed="true"] {
+  color: #ffae66;
+}
+
+button:focus-visible,
+.resize-handle:focus-visible {
+  outline: 2px solid var(--studio-accent-hover);
+  outline-offset: 1px;
+}
+
+/* Resizable studio layout */
+
+@media (min-width: 761px) {
+  /* useResizablePanels sets the --*-track and --*-size variables. */
+  .resizable-studio {
+    display: grid;
+    grid-template-columns:
+      var(--scene-track) min(5px, var(--scene-track)) minmax(0, 1fr)
+      min(5px, var(--inspector-track)) var(--inspector-track);
+    grid-template-rows:
+      60px minmax(0, 1fr) min(5px, var(--timeline-track))
+      var(--timeline-track);
+    gap: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .resizable-studio > * {
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .studio-topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  /* Panels keep their full size while the grid space opens or closes. */
+  .studio-scene {
+    grid-column: 1;
+    grid-row: 2;
+    width: var(--scene-size);
+  }
+
+  .resize-scene {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .studio-viewport {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  .resize-inspector {
+    grid-column: 4;
+    grid-row: 2;
+  }
+
+  .studio-inspector {
+    grid-column: 5;
+    grid-row: 2;
+    width: var(--inspector-size);
+  }
+
+  .resize-timeline {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  .studio-timeline {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    height: var(--timeline-size);
+    overflow: auto;
+  }
+}
+
+/* Resize handles */
+
+.resize-handle {
+  position: relative;
+  background: var(--studio-border);
+  transition: background var(--transition-fast);
+  z-index: 10;
+  touch-action: none;
+  user-select: none;
+}
+
+/* A larger invisible area makes the thin line easier to grab. */
+.resize-handle::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+}
+
+.resize-handle:hover,
+.resize-handle:active,
+.resize-handle:focus-visible {
+  background: var(--studio-accent);
+}
+
+.resize-scene,
+.resize-inspector {
+  cursor: col-resize;
+}
+
+.resize-timeline {
+  cursor: row-resize;
+}
+
+@media (max-width: 960px) {
+  .studio-topbar span {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .resize-handle,
+  .resizable-studio > [inert] {
+    display: none;
+  }
+}
