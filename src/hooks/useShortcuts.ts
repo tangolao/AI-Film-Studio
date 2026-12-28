@@ -6,8 +6,9 @@ import { useUi } from "../store/useUiStore";
 const TEXT_FIELDS =
   'input:not([type="range"]), textarea, select, [contenteditable="true"]';
 
-// Sliders and resize handles use these keys to change their own value.
-const VALUE_CONTROLS = 'input[type="range"], [role="separator"]';
+// Sliders, resize handles, tabs, and the object tree use these keys.
+const VALUE_CONTROLS =
+  'input[type="range"], [role="separator"], [role="tree"], [role="tab"]';
 const VALUE_KEYS = /^(Arrow|Home$|End$|Page)/;
 
 export function useShortcuts() {

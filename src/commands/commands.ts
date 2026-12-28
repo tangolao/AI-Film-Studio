@@ -1,31 +1,90 @@
 import {
+  Axis3d,
+  Box,
   ChevronFirst,
+  Circle,
   Clapperboard,
+  Cone,
+  Copy,
+  CornerLeftUp,
+  Cylinder,
+  Eye,
+  Focus,
+  Folder,
+  Globe,
+  Grid3x3,
+  Group,
   Image,
   Keyboard,
   LayoutDashboard,
+  Link2,
+  ListChecks,
+  Lock,
+  Magnet,
   Maximize,
   Minimize,
   Monitor,
   Moon,
+  MountainSnow,
+  MousePointer2,
   Move,
   PanelBottom,
   PanelLeft,
   PanelRight,
+  Pencil,
   Play,
+  Plus,
   Rotate3d,
   Scaling,
+  Scan,
   SkipBack,
   SkipForward,
+  Square,
+  SquareDashed,
   SquareDashedMousePointer,
   StepBack,
   StepForward,
   Sun,
+  Torus,
+  Trash2,
   Undo2,
   Video,
+  type LucideIcon,
 } from "lucide-react";
+import {
+  activeId,
+  activeObject,
+  addGroup,
+  addPrimitive,
+  canEditSelection,
+  canParentToActive,
+  canUnparent,
+  deleteSelection,
+  duplicateSelection,
+  groupSelection,
+  parentToActive,
+  resetTransforms,
+  select,
+  selectAll,
+  selectedIds,
+  startRename,
+  toggleSelectionLocked,
+  toggleSelectionVisible,
+  unparentSelection,
+} from "../scene/actions";
+import { isLocked, isVisible } from "../scene/hierarchy";
+import { viewportRuntime } from "../scene/runtime";
+import { primitiveKinds, type PrimitiveKind } from "../scene/types";
 import { useLayout } from "../store/useLayoutStore";
-import { initialPose, useStudio, type Mode } from "../store/useStudioStore";
+import {
+  orthographicViews,
+  useEditor,
+  type OrthographicView,
+  type Tool,
+  type View,
+} from "../store/useEditorStore";
+import { usePlayback } from "../store/usePlaybackStore";
+import { useScene } from "../store/useSceneStore";
 import { useTheme, type Theme } from "../store/useThemeStore";
 import { useUi } from "../store/useUiStore";
 import { shotAt, shots } from "../types/studio";
@@ -36,20 +95,111 @@ import {
   goToPreviousShot,
   goToShot,
   goToStart,
+  resetCamera,
   stepTime,
   togglePlayback,
 } from "../utils/playback";
 import type { PanelId } from "../utils/workspaceLayout";
-import type { Command, CommandId, StaticCommandId } from "./types";
+import { openAddMenu } from "./addMenu";
+import type {
+  Command,
+  CommandId,
+  Shortcut,
+  StaticCommandId,
+} from "./types";
 
-function toolState(mode: Mode) {
+const hasNoSelection = () => selectedIds().length === 0;
+const cannotEdit = () => !canEditSelection();
+
+function capitalize(text: string) {
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+function toolCommand(
+  tool: Tool,
+  label: string,
+  Icon: LucideIcon,
+  key: string,
+): Command {
   return {
-    run: () =>
-      useStudio.getState().update({ mode, selected: true, playing: false }),
-    isActive: () => {
-      const state = useStudio.getState();
-      return state.selected && state.mode === mode;
+    label,
+    group: "Tools",
+    Icon,
+    shortcuts: [{ key }],
+    run: () => {
+      useEditor.getState().update({ tool });
+      // The gizmo is hidden during playback.
+      usePlayback.getState().update({ playing: false });
     },
+    isActive: () => useEditor.getState().tool === tool,
+    isChoice: true,
+  };
+}
+
+const primitiveIcons: Record<PrimitiveKind, LucideIcon> = {
+  cube: Box,
+  sphere: Circle,
+  cylinder: Cylinder,
+  cone: Cone,
+  plane: Square,
+  torus: Torus,
+};
+
+function addCommand(kind: PrimitiveKind): Command {
+  return {
+    label: capitalize(kind),
+    group: "Add",
+    Icon: primitiveIcons[kind],
+    run: () => addPrimitive(kind),
+  };
+}
+
+const addCommands = Object.fromEntries(
+  primitiveKinds.map((kind) => [`add.${kind}`, addCommand(kind)]),
+) as Record<`add.${PrimitiveKind}`, Command>;
+
+function cameraCommand(
+  view: View,
+  label: string,
+  shortcut: Shortcut,
+): Command {
+  return {
+    label,
+    group: "Camera",
+    Icon: view === "perspective" ? Video : SquareDashed,
+    shortcuts: [shortcut],
+    run: () => useEditor.getState().update({ view }),
+    isActive: () => useEditor.getState().view === view,
+    isChoice: true,
+  };
+}
+
+const viewCommands = Object.fromEntries(
+  orthographicViews.map((view, index) => [
+    `camera.${view}`,
+    cameraCommand(view, `${capitalize(view)} view`, {
+      key: String(index + 1),
+      shift: true,
+    }),
+  ]),
+) as Record<`camera.${OrthographicView}`, Command>;
+
+function displayCommand(
+  setting: "showGrid" | "showAxes" | "showEnvironment",
+  label: string,
+  Icon: LucideIcon,
+  shortcuts?: Shortcut[],
+): Command {
+  return {
+    label,
+    group: "View",
+    Icon,
+    shortcuts,
+    run: () => {
+      const editor = useEditor.getState();
+      editor.update({ [setting]: !editor[setting] });
+    },
+    isActive: () => useEditor.getState()[setting],
   };
 }
 
@@ -73,41 +223,136 @@ function themeState(theme: Theme) {
  * menus, keyboard shortcuts, and shortcuts dialog all read this list.
  */
 const staticCommands: Record<StaticCommandId, Command> = {
-  "tool.translate": {
-    label: "Move",
-    group: "Object",
-    Icon: Move,
-    shortcuts: [{ key: "W" }],
-    ...toolState("translate"),
+  "tool.select": toolCommand("select", "Select", MousePointer2, "Q"),
+  "tool.translate": toolCommand("translate", "Move", Move, "W"),
+  "tool.rotate": toolCommand("rotate", "Rotate", Rotate3d, "E"),
+  "tool.scale": toolCommand("scale", "Scale", Scaling, "R"),
+  "tool.localSpace": {
+    label: "Local axes",
+    group: "Tools",
+    Icon: Globe,
+    shortcuts: [{ key: "L" }],
+    run: () => {
+      const { space, update } = useEditor.getState();
+      update({ space: space === "local" ? "world" : "local" });
+    },
+    isActive: () => useEditor.getState().space === "local",
   },
-  "tool.rotate": {
-    label: "Rotate",
-    group: "Object",
-    Icon: Rotate3d,
-    shortcuts: [{ key: "E" }],
-    ...toolState("rotate"),
+  "tool.snap": {
+    label: "Snapping",
+    group: "Tools",
+    Icon: Magnet,
+    shortcuts: [{ key: "M" }],
+    run: () => {
+      const { snap, update } = useEditor.getState();
+      update({ snap: { ...snap, enabled: !snap.enabled } });
+    },
+    isActive: () => useEditor.getState().snap.enabled,
   },
-  "tool.scale": {
-    label: "Scale",
+  ...addCommands,
+  "add.group": {
+    label: "Empty group",
+    group: "Add",
+    Icon: Folder,
+    run: addGroup,
+  },
+  "add.menu": {
+    label: "Add object",
     group: "Object",
-    Icon: Scaling,
-    shortcuts: [{ key: "R" }],
-    ...toolState("scale"),
+    Icon: Plus,
+    shortcuts: [{ key: "A", shift: true }],
+    run: () => openAddMenu(),
+  },
+  "object.rename": {
+    label: "Rename",
+    group: "Object",
+    Icon: Pencil,
+    shortcuts: [{ key: "F2" }],
+    run: () => startRename(),
+    isDisabled: () => {
+      const id = activeId();
+      return !id || isLocked(useScene.getState(), id);
+    },
+  },
+  "object.duplicate": {
+    label: "Duplicate",
+    group: "Object",
+    Icon: Copy,
+    shortcuts: [{ key: "D", shift: true }],
+    run: duplicateSelection,
+    isDisabled: hasNoSelection,
+  },
+  "object.delete": {
+    label: "Delete",
+    group: "Object",
+    Icon: Trash2,
+    shortcuts: [{ key: "Delete" }, { key: "Backspace" }],
+    run: deleteSelection,
+    isDisabled: cannotEdit,
+  },
+  "object.group": {
+    label: "Group",
+    group: "Object",
+    Icon: Group,
+    shortcuts: [{ key: "G", shift: true }],
+    run: groupSelection,
+    isDisabled: cannotEdit,
+  },
+  "object.parent": {
+    label: "Move into last selected",
+    group: "Object",
+    Icon: Link2,
+    shortcuts: [{ key: "P", shift: true }],
+    run: parentToActive,
+    isDisabled: () => !canParentToActive(),
+  },
+  "object.unparent": {
+    label: "Move to top level",
+    group: "Object",
+    Icon: CornerLeftUp,
+    shortcuts: [{ key: "U" }],
+    run: unparentSelection,
+    isDisabled: () => !canUnparent(),
+  },
+  "object.visible": {
+    label: "Visible",
+    group: "Object",
+    Icon: Eye,
+    shortcuts: [{ key: "V" }],
+    run: toggleSelectionVisible,
+    isActive: () => activeObject()?.visible ?? false,
+    isDisabled: hasNoSelection,
+  },
+  "object.locked": {
+    label: "Locked",
+    group: "Object",
+    Icon: Lock,
+    shortcuts: [{ key: "K" }],
+    run: toggleSelectionLocked,
+    isActive: () => activeObject()?.locked ?? false,
+    isDisabled: hasNoSelection,
+  },
+  "object.reset": {
+    label: "Reset transform",
+    group: "Object",
+    Icon: Undo2,
+    run: () => resetTransforms(),
+    isDisabled: cannotEdit,
+  },
+  "object.selectAll": {
+    label: "Select all",
+    group: "Object",
+    Icon: ListChecks,
+    shortcuts: [{ key: "A" }],
+    run: selectAll,
   },
   "object.deselect": {
     label: "Deselect",
     group: "Object",
     Icon: SquareDashedMousePointer,
     shortcuts: [{ key: "Escape" }],
-    run: () => useStudio.getState().update({ selected: false }),
-    isDisabled: () => !useStudio.getState().selected,
-  },
-  "object.reset": {
-    label: "Reset object",
-    group: "Object",
-    Icon: Undo2,
-    run: () => useStudio.getState().update({ pose: initialPose }),
-    isDisabled: () => useStudio.getState().pose === initialPose,
+    run: () => select([]),
+    isDisabled: hasNoSelection,
   },
   "playback.toggle": {
     label: "Play or pause",
@@ -136,7 +381,7 @@ const staticCommands: Record<StaticCommandId, Command> = {
     Icon: SkipForward,
     shortcuts: [{ key: "ArrowDown" }],
     run: goToNextShot,
-    isDisabled: () => shotAt(useStudio.getState().time) === shots.length - 1,
+    isDisabled: () => shotAt(usePlayback.getState().time) === shots.length - 1,
   },
   "playback.stepBack": {
     label: "Back 0.1 seconds",
@@ -154,13 +399,44 @@ const staticCommands: Record<StaticCommandId, Command> = {
     repeats: true,
     run: () => stepTime(1),
   },
+  "camera.focus": {
+    label: "Focus on selection",
+    group: "Camera",
+    Icon: Focus,
+    shortcuts: [{ key: "." }],
+    run: () => viewportRuntime.api?.frame(selectedIds()),
+    isDisabled: hasNoSelection,
+  },
+  "camera.frameAll": {
+    label: "Show all objects",
+    group: "Camera",
+    Icon: Scan,
+    shortcuts: [{ key: "," }],
+    run: () => {
+      const scene = useScene.getState();
+      viewportRuntime.api?.frame(
+        Object.keys(scene.objects).filter((id) => isVisible(scene, id)),
+      );
+    },
+  },
   "camera.reset": {
     label: "Reset camera",
-    group: "View",
-    Icon: Video,
+    group: "Camera",
+    Icon: Clapperboard,
     shortcuts: [{ key: "C" }],
-    run: () => useStudio.getState().update({ reset: Date.now() }),
+    run: resetCamera,
   },
+  "camera.perspective": cameraCommand("perspective", "Perspective", {
+    key: "P",
+  }),
+  ...viewCommands,
+  "view.grid": displayCommand("showGrid", "Grid", Grid3x3, [{ key: "G" }]),
+  "view.axes": displayCommand("showAxes", "World axes", Axis3d),
+  "view.environment": displayCommand(
+    "showEnvironment",
+    "River scenery",
+    MountainSnow,
+  ),
   "view.fullscreen": {
     label: "Fullscreen viewport",
     group: "View",
@@ -179,7 +455,7 @@ const staticCommands: Record<StaticCommandId, Command> = {
     isDisabled: () => !useUi.getState().fullscreen,
   },
   "panel.scene": {
-    label: "Sequence panel",
+    label: "Scene panel",
     group: "View",
     Icon: PanelLeft,
     shortcuts: [{ key: "S" }],

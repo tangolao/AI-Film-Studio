@@ -8,9 +8,18 @@ import { useUi } from "../../store/useUiStore";
 import { prefersReducedMotion } from "../../utils/motion";
 import Keys from "../controls/Keys";
 
-const groups: CommandGroup[] = ["Playback", "Object", "View", "File"];
+const groups: CommandGroup[] = [
+  "Tools",
+  "Object",
+  "Playback",
+  "Camera",
+  "View",
+  "File",
+];
 
 const mouseActions = [
+  ["Select an object", "Click"],
+  ["Add to the selection", "Shift-click"],
   ["Orbit the camera", "Drag"],
   ["Zoom", "Scroll"],
   ["Pan the camera", "Right-drag"],

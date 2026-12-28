@@ -86,7 +86,7 @@ export default function App() {
 
       <ResizeHandle
         panel="scene"
-        label="Resize sequence panel"
+        label="Resize scene panel"
         {...getHandleProps("scene")}
       />
 

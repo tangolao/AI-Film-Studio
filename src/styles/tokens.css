@@ -65,6 +65,8 @@
   --studio-accent-soft: #ffb06224;
   --studio-focus: #74bfff;
 
+  --studio-danger: #ff7a6b;
+
   --axis-x: #ff8f7d;
   --axis-y: #9fdc92;
   --axis-z: #8fc0ff;
@@ -91,6 +93,8 @@
   --studio-accent-text: #8a4500;
   --studio-accent-soft: #ffb06257;
   --studio-focus: #0a62bd;
+
+  --studio-danger: #c22a1b;
 
   --axis-x: #b3271a;
   --axis-y: #2b6e21;

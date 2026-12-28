@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { shotMenu, timelineMenu } from "../../commands/menus";
 import { useLayout } from "../../store/useLayoutStore";
-import { useStudio } from "../../store/useStudioStore";
+import { usePlayback } from "../../store/usePlaybackStore";
 import { useUi } from "../../store/useUiStore";
 import { duration, seconds, shotAt, shots } from "../../types/studio";
 import { contextMenu } from "../../utils/contextMenu";
@@ -18,8 +18,8 @@ function percent(time: number) {
 
 /** The time slider and the playhead line. Only this part renders on playback. */
 function Scrubber() {
-  const time = useStudio((state) => state.time);
-  const update = useStudio((state) => state.update);
+  const time = usePlayback((state) => state.time);
+  const update = usePlayback((state) => state.update);
 
   return (
     <>
@@ -44,7 +44,7 @@ function Scrubber() {
 export default function Timeline() {
   const collapsed = useLayout((state) => state.collapsed.timeline);
   const fullscreen = useUi((state) => state.fullscreen);
-  const selected = useStudio((state) => shotAt(state.time));
+  const selected = usePlayback((state) => shotAt(state.time));
 
   return (
     <footer

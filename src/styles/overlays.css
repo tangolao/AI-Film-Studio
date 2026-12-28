@@ -100,7 +100,7 @@
 /* Shortcuts dialog */
 
 .shortcuts {
-  width: min(760px, calc(100vw - 32px));
+  width: min(1080px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 0;
   background: var(--studio-popup);
@@ -130,8 +130,8 @@
 }
 
 .shortcuts-groups {
-  columns: 2 280px;
-  column-gap: 40px;
+  columns: 3 260px;
+  column-gap: 32px;
 }
 
 .shortcuts section {
@@ -149,7 +149,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  min-height: 30px;
+  min-height: 27px;
   border-bottom: 1px solid var(--studio-border);
 }
 

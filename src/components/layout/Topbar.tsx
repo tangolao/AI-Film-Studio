@@ -1,9 +1,10 @@
-import { Clapperboard, Download, Menu } from "lucide-react";
+import { ChevronDown, Clapperboard, Download, Menu } from "lucide-react";
 import { getCommand } from "../../commands/commands";
-import { mainMenu, themeMenu } from "../../commands/menus";
+import { mainMenu, snapMenu, themeMenu } from "../../commands/menus";
 import { useTheme } from "../../store/useThemeStore";
 import { useUi } from "../../store/useUiStore";
 import { openMenuBelow } from "../../utils/contextMenu";
+import AddButton from "../controls/AddButton";
 import CommandButton from "../controls/CommandButton";
 import LayoutControls from "./LayoutControls";
 
@@ -25,10 +26,26 @@ export default function Topbar() {
         role="group"
         aria-label="Object tools"
       >
+        <AddButton text="Add" />
+        <CommandButton id="tool.select" />
         <CommandButton id="tool.translate" />
         <CommandButton id="tool.rotate" />
         <CommandButton id="tool.scale" />
-        <CommandButton id="camera.reset" />
+        <CommandButton id="tool.localSpace" />
+        <CommandButton id="tool.snap" />
+        <button
+          type="button"
+          className="button icon-button narrow-button"
+          aria-label="Snapping settings"
+          aria-haspopup="menu"
+          aria-expanded={openLabel === "Snapping settings"}
+          data-tooltip="Snapping settings"
+          onClick={(event) =>
+            openMenuBelow(event.currentTarget, "Snapping settings", snapMenu)
+          }
+        >
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
       </div>
 
       <p className="project-name">

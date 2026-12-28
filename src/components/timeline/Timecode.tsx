@@ -1,9 +1,9 @@
-import { useStudio } from "../../store/useStudioStore";
+import { usePlayback } from "../../store/usePlaybackStore";
 import { duration } from "../../types/studio";
 import { formatTime } from "../../utils/playback";
 
 export default function Timecode() {
-  const time = useStudio((state) => state.time);
+  const time = usePlayback((state) => state.time);
 
   return (
     <p className="timecode">

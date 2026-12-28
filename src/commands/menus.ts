@@ -1,18 +1,52 @@
-import { Play } from "lucide-react";
+import { Grid3x3, Play, Ruler } from "lucide-react";
+import { useEditor, type SnapSettings } from "../store/useEditorStore";
 import { goToShot } from "../utils/playback";
-import type { MenuEntry } from "./types";
+import type { MenuAction, MenuEntry } from "./types";
+
+export const objectMenu: MenuEntry[] = [
+  "object.rename",
+  "object.duplicate",
+  "object.delete",
+  "separator",
+  "object.group",
+  "object.parent",
+  "object.unparent",
+  "separator",
+  "object.visible",
+  "object.locked",
+  "separator",
+  "camera.focus",
+  "object.reset",
+];
+
+const displayMenu: MenuEntry[] = ["view.grid", "view.axes", "view.environment"];
 
 export const viewportMenu: MenuEntry[] = [
-  "tool.translate",
-  "tool.rotate",
-  "tool.scale",
+  "add.menu",
+  "object.selectAll",
   "separator",
-  "object.reset",
-  "object.deselect",
-  "separator",
+  "camera.frameAll",
   "camera.reset",
+  "separator",
+  ...displayMenu,
+  "separator",
   "view.fullscreen",
   "file.exportImage",
+];
+
+export const cameraMenu: MenuEntry[] = [
+  "camera.perspective",
+  "camera.front",
+  "camera.back",
+  "camera.left",
+  "camera.right",
+  "camera.top",
+  "separator",
+  "camera.focus",
+  "camera.frameAll",
+  "camera.reset",
+  "separator",
+  ...displayMenu,
 ];
 
 export const themeMenu: MenuEntry[] = [
@@ -29,6 +63,13 @@ export const panelMenu: MenuEntry[] = [
   "layout.reset",
 ];
 
+export const outlinerMenu: MenuEntry[] = [
+  "add.menu",
+  "object.selectAll",
+  "separator",
+  ...panelMenu,
+];
+
 export const timelineMenu: MenuEntry[] = [
   "playback.toggle",
   "playback.start",
@@ -41,10 +82,13 @@ export const timelineMenu: MenuEntry[] = [
 
 /** Holds the toolbar actions that do not fit on a small screen. */
 export const mainMenu: MenuEntry[] = [
+  "add.menu",
+  "tool.select",
   "tool.translate",
   "tool.rotate",
   "tool.scale",
-  "camera.reset",
+  "tool.localSpace",
+  "tool.snap",
   "separator",
   ...panelMenu,
   "separator",
@@ -61,3 +105,38 @@ export function shotMenu(index: number): MenuEntry[] {
     "camera.reset",
   ];
 }
+
+function snapChoice<Key extends keyof SnapSettings>(
+  label: string,
+  key: Key,
+  value: SnapSettings[Key],
+  Icon = Ruler,
+): MenuAction {
+  return {
+    label,
+    Icon,
+    isChoice: true,
+    isActive: () => useEditor.getState().snap[key] === value,
+    run: () => {
+      const { snap, update } = useEditor.getState();
+      update({ snap: { ...snap, enabled: true, [key]: value } });
+    },
+  };
+}
+
+export const snapMenu: MenuEntry[] = [
+  "tool.snap",
+  "separator",
+  snapChoice("Move in steps", "target", "step"),
+  snapChoice("Move to the world grid", "target", "grid", Grid3x3),
+  "separator",
+  ...[0.1, 0.25, 0.5, 1].map((value) =>
+    snapChoice(`Distance ${value}`, "distance", value),
+  ),
+  "separator",
+  ...[5, 15, 45].map((value) => snapChoice(`Angle ${value}°`, "angle", value)),
+  "separator",
+  ...[0.1, 0.25, 0.5].map((value) =>
+    snapChoice(`Scale ${value}`, "scale", value),
+  ),
+];

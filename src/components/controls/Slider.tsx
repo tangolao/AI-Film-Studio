@@ -8,7 +8,6 @@ type Props = {
   step: number;
   digits: number;
   disabled?: boolean;
-  axis?: "x" | "y" | "z";
   onChange: (value: number) => void;
 };
 
@@ -20,17 +19,12 @@ export default function Slider({
   step,
   digits,
   disabled,
-  axis,
   onChange,
 }: Props) {
-  const percent = (point: number) =>
-    Math.min(100, Math.max(0, ((point - min) / (max - min)) * 100));
-  // Sliders with negative values fill from zero, not from the left edge.
-  const origin = percent(Math.max(min, 0));
-  const position = percent(value);
+  const percent = ((value - min) / (max - min)) * 100;
 
   return (
-    <label className="slider" data-axis={axis}>
+    <label className="slider">
       <span>{label}</span>
       <output>{value.toFixed(digits)}</output>
       <input
@@ -40,12 +34,7 @@ export default function Slider({
         step={step}
         value={value}
         disabled={disabled}
-        style={
-          {
-            "--from": `${Math.min(origin, position)}%`,
-            "--to": `${Math.max(origin, position)}%`,
-          } as CSSProperties
-        }
+        style={{ "--to": `${percent}%` } as CSSProperties}
         onChange={(event) => onChange(event.target.valueAsNumber)}
       />
     </label>

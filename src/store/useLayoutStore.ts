@@ -10,11 +10,18 @@ import {
   type PanelSizes,
 } from "../utils/workspaceLayout";
 
-type SavedLayout = { sizes: PanelSizes; collapsed: PanelFlags };
+export type SceneTab = "objects" | "shots";
+
+type SavedLayout = {
+  sizes: PanelSizes;
+  collapsed: PanelFlags;
+  sceneTab: SceneTab;
+};
 
 type LayoutStore = SavedLayout & {
   setSize: (panel: PanelId, size: number) => void;
   toggle: (panel: PanelId) => void;
+  setSceneTab: (tab: SceneTab) => void;
   resetLayout: () => void;
 };
 
@@ -26,8 +33,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function readSavedLayout(saved: unknown): SavedLayout {
   const sizes = { ...defaultSizes };
   const collapsed = { ...defaultCollapsed };
+  let sceneTab: SceneTab = "objects";
 
   if (isRecord(saved)) {
+    if (saved.sceneTab === "shots") sceneTab = "shots";
+
     for (const panel of panelIds) {
       const size = isRecord(saved.sizes) ? saved.sizes[panel] : undefined;
       const flag = isRecord(saved.collapsed)
@@ -41,7 +51,7 @@ function readSavedLayout(saved: unknown): SavedLayout {
     }
   }
 
-  return { sizes, collapsed };
+  return { sizes, collapsed, sceneTab };
 }
 
 export const useLayout = create<LayoutStore>()(
@@ -49,6 +59,7 @@ export const useLayout = create<LayoutStore>()(
     (set) => ({
       sizes: defaultSizes,
       collapsed: defaultCollapsed,
+      sceneTab: "objects",
       setSize: (panel, size) =>
         set((state) => ({
           sizes: { ...state.sizes, [panel]: clampSize(panel, size) },
@@ -57,6 +68,7 @@ export const useLayout = create<LayoutStore>()(
         set((state) => ({
           collapsed: { ...state.collapsed, [panel]: !state.collapsed[panel] },
         })),
+      setSceneTab: (sceneTab) => set({ sceneTab }),
       resetLayout: () =>
         set({
           sizes: { ...defaultSizes },
@@ -66,7 +78,11 @@ export const useLayout = create<LayoutStore>()(
     {
       name: "ai-film-studio:workspace",
       version: 1,
-      partialize: ({ sizes, collapsed }): SavedLayout => ({ sizes, collapsed }),
+      partialize: ({ sizes, collapsed, sceneTab }): SavedLayout => ({
+        sizes,
+        collapsed,
+        sceneTab,
+      }),
       merge: (saved, current) => ({ ...current, ...readSavedLayout(saved) }),
     },
   ),

@@ -1,9 +1,9 @@
 import { Pause, Play } from "lucide-react";
-import { useStudio } from "../../store/useStudioStore";
+import { usePlayback } from "../../store/usePlaybackStore";
 import CommandButton from "../controls/CommandButton";
 
 export default function PlayButton() {
-  const playing = useStudio((state) => state.playing);
+  const playing = usePlayback((state) => state.playing);
 
   return (
     <CommandButton

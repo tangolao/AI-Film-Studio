@@ -1,45 +1,67 @@
-import { panelMenu, shotMenu } from "../../commands/menus";
-import { useLayout } from "../../store/useLayoutStore";
-import { useStudio } from "../../store/useStudioStore";
+import type { KeyboardEvent } from "react";
+import { panelMenu } from "../../commands/menus";
+import { useLayout, type SceneTab } from "../../store/useLayoutStore";
 import { useUi } from "../../store/useUiStore";
-import { seconds, shotAt, shots } from "../../types/studio";
 import { contextMenu } from "../../utils/contextMenu";
-import { goToShot } from "../../utils/playback";
+import AddButton from "../controls/AddButton";
+import Outliner from "./Outliner";
+import ShotList from "./ShotList";
+
+const tabs: { id: SceneTab; label: string }[] = [
+  { id: "objects", label: "Objects" },
+  { id: "shots", label: "Shots" },
+];
 
 export default function ScenePanel() {
-  const selected = useStudio((state) => shotAt(state.time));
   const collapsed = useLayout((state) => state.collapsed.scene);
+  const tab = useLayout((state) => state.sceneTab);
+  const setTab = useLayout((state) => state.setSceneTab);
   const fullscreen = useUi((state) => state.fullscreen);
+
+  function switchTab(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const next = tab === "objects" ? "shots" : "objects";
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  }
 
   return (
     <aside
       id="panel-scene"
       className="panel studio-scene"
-      aria-labelledby="scene-title"
+      aria-label="Scene"
       inert={collapsed || fullscreen}
       onContextMenu={contextMenu("Panels", panelMenu)}
     >
-      <h2 id="scene-title">Sequence</h2>
-      <ol className="shot-list">
-        {shots.map((shot, index) => (
-          <li key={shot.name}>
+      <div className="scene-header">
+        <div className="tabs" role="tablist" aria-label="Scene panel">
+          {tabs.map(({ id, label }) => (
             <button
+              key={id}
+              id={`tab-${id}`}
               type="button"
-              className="shot"
-              aria-current={selected === index || undefined}
-              onClick={() => goToShot(index)}
-              onContextMenu={contextMenu(shot.name, shotMenu(index))}
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls="scene-content"
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              onKeyDown={switchTab}
             >
-              <span className="shot-number">{index + 1}</span>
-              <span className="shot-name">{shot.name}</span>
-              <span className="shot-length">{seconds} s</span>
+              {label}
             </button>
-          </li>
-        ))}
-      </ol>
-      <p className="hint" lang="th">
-        เลือกช็อตเพื่อเปลี่ยนมุมกล้อง
-      </p>
+          ))}
+        </div>
+        {tab === "objects" && <AddButton />}
+      </div>
+      <div
+        id="scene-content"
+        className="scene-content"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+      >
+        {tab === "objects" ? <Outliner /> : <ShotList />}
+      </div>
     </aside>
   );
 }

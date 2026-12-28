@@ -101,7 +101,7 @@
 
 /* Medium windows */
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .project-name {
     display: none;
   }
@@ -146,6 +146,7 @@
 
   .studio-scene {
     order: 1;
+    height: 320px;
   }
 
   .studio-timeline {

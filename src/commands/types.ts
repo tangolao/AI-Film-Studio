@@ -1,8 +1,18 @@
 import type { LucideIcon } from "lucide-react";
+import type { PrimitiveKind } from "../scene/types";
+import type { OrthographicView, Tool } from "../store/useEditorStore";
 
 export type Shortcut = { key: string; shift?: boolean };
 
-export type CommandGroup = "Object" | "Playback" | "View" | "File" | "Theme";
+export type CommandGroup =
+  | "Playback"
+  | "Tools"
+  | "Object"
+  | "Add"
+  | "Camera"
+  | "View"
+  | "File"
+  | "Theme";
 
 export type Command = {
   label: string;
@@ -20,18 +30,37 @@ export type Command = {
 };
 
 export type StaticCommandId =
-  | "tool.translate"
-  | "tool.rotate"
-  | "tool.scale"
-  | "object.deselect"
+  | `tool.${Tool}`
+  | "tool.localSpace"
+  | "tool.snap"
+  | `add.${PrimitiveKind}`
+  | "add.group"
+  | "add.menu"
+  | "object.rename"
+  | "object.duplicate"
+  | "object.delete"
+  | "object.group"
+  | "object.parent"
+  | "object.unparent"
+  | "object.visible"
+  | "object.locked"
   | "object.reset"
+  | "object.selectAll"
+  | "object.deselect"
   | "playback.toggle"
   | "playback.start"
   | "playback.previousShot"
   | "playback.nextShot"
   | "playback.stepBack"
   | "playback.stepForward"
+  | "camera.focus"
+  | "camera.frameAll"
   | "camera.reset"
+  | "camera.perspective"
+  | `camera.${OrthographicView}`
+  | "view.grid"
+  | "view.axes"
+  | "view.environment"
   | "view.fullscreen"
   | "view.exitFullscreen"
   | "panel.scene"
@@ -47,6 +76,9 @@ export type StaticCommandId =
 export type CommandId = StaticCommandId | `shot.${number}`;
 
 /** A menu item that is not in the command list, such as "Play from here". */
-export type MenuAction = Pick<Command, "label" | "Icon" | "run">;
+export type MenuAction = Pick<
+  Command,
+  "label" | "Icon" | "run" | "isActive" | "isChoice"
+>;
 
 export type MenuEntry = CommandId | "separator" | MenuAction;
