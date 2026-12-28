@@ -11,17 +11,22 @@ Status: `[x]` done, `[~]` partly done, `[ ]` not started.
 - [x] Fix "Reset camera" after panning
 - [ ] Add automated tests
 
-## Phase 2: Professional studio interface (in progress)
+## Phase 2: Professional studio interface (done, waiting for approval)
 
 - [x] Resizable panels (mouse, touch, pen, and keyboard)
 - [x] Collapsible panels
 - [x] Persistent workspace layout
-- [x] GSAP intro and panel animations
-- [~] Professional toolbar (layout controls and PNG export only)
-- [~] Keyboard shortcuts (W, E, R, and Escape only)
-- [~] Responsive interface (stacked layout at 760px and below)
-- [ ] Context menus
-- [ ] Dark and light themes (components still use fixed colors)
+- [x] Dark, light, and system themes with a saved preference
+- [x] Design tokens for all interface colors
+- [x] Toolbar with Lucide icons
+- [x] Tooltips with shortcut keys
+- [x] Context menus for the viewport, shots, timeline, and side panels
+- [x] Fullscreen viewport with its own controls
+- [x] Keyboard shortcuts and a shortcuts dialog
+- [x] Timeline with a ruler, shot clips, a playhead, and step buttons
+- [x] Responsive layout for desktop, tablet, and phone
+- [x] Hover, active, disabled, and focus states
+- [x] GSAP intro, panel, menu, and dialog animations
 
 ## Phase 3: 3D scene editor
 
@@ -42,7 +47,7 @@ Status: `[x]` done, `[~]` partly done, `[ ]` not started.
 
 ## Phase 5: Animation and timeline
 
-- [~] Playback controls (one 15-second sequence)
+- [~] Playback controls (one fixed 15-second sequence, no editing)
 - [ ] Tracks, keyframes, curves, blending, and zoom
 - [ ] Undo and redo
 
@@ -70,6 +75,18 @@ Status: `[x]` done, `[~]` partly done, `[ ]` not started.
   updated once, when the drag ends.
 - **Saved size and fitted size.** `fitSizes` shrinks panels in a small window
   without changing the saved sizes.
-- **Collapsed panels stay mounted.** The inspector owns the W, E, and R
-  shortcuts, so it must not unmount. Collapsed panels use `inert`, which
-  removes them from keyboard and screen reader navigation.
+- **Collapsed panels use `inert`.** This removes them from keyboard and
+  screen reader navigation while they keep their state.
+- **One command list.** `src/commands/commands.ts` describes every action: its
+  label, icon, shortcut, and state. The toolbar, tooltips, menus, shortcuts, and
+  the shortcuts dialog read this list. Add new actions there first.
+- **Theme before first paint.** A small script in `index.html` reads the saved
+  theme, so the page does not flash. Keep it in sync with `useThemeStore`.
+- **The theme never changes the scene.** Themes only change CSS variables. Scene
+  colors and lights stay in `Viewport.tsx`. Controls on top of the 3D view use
+  the `--overlay-*` tokens, which are the same in every theme.
+- **Fullscreen works in two steps.** The viewport first fills the window with
+  CSS, then asks the browser for real fullscreen. It still works if the browser
+  refuses.
+- **Popups use the browser top layer.** Menus, tooltips, and messages use the
+  Popover API, and the shortcuts window uses `<dialog>`.

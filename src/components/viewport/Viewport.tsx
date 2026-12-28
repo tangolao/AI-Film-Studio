@@ -1,9 +1,12 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, TransformControls } from "@react-three/drei";
-import { useRef, useLayoutEffect } from "react";
+import { useEffect, useRef, useLayoutEffect } from "react";
 import { Vector3, type Group } from "three";
 import { useStudio } from "../../store/useStudioStore";
+import { useUi } from "../../store/useUiStore";
+import { useViewportMenu } from "../../hooks/useViewportMenu";
 import { shots, shotAt } from "../../types/studio";
+import ViewportOverlay from "./ViewportOverlay";
 import gsap from "gsap";
 
 function Skimmer() {
@@ -203,8 +206,25 @@ export default function Viewport() {
   const shot = useStudio((s) => shotAt(s.time));
   const reset = useStudio((s) => s.reset);
   const light = useStudio((s) => s.light);
+  const fullscreen = useUi((s) => s.fullscreen);
+  const menuEvents = useViewportMenu();
+
+  useEffect(() => {
+    // The browser can also leave fullscreen, for example with the Escape key.
+    const update = () => {
+      if (!document.fullscreenElement) useUi.getState().setFullscreen(false);
+    };
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+
   return (
-    <section className="studio-viewport">
+    <section
+      id="viewport"
+      className={`studio-viewport ${fullscreen ? "is-fullscreen" : ""}`}
+      aria-label="3D viewport"
+      {...menuEvents}
+    >
       <Canvas
         gl={{ preserveDrawingBuffer: true }}
         dpr={[1, 1.5]}
@@ -226,9 +246,7 @@ export default function Viewport() {
         <Skimmer />
         <Camera shot={shot} reset={reset} />
       </Canvas>
-      <small>
-        CAM 0{shot + 1}　 /　 {shots[shot].name}
-      </small>
+      <ViewportOverlay />
     </section>
   );
 }

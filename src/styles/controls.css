@@ -1,0 +1,220 @@
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: var(--control-size);
+  padding: 0 var(--space-md);
+  background: var(--studio-raised);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.button svg {
+  flex: none;
+}
+
+.button:hover {
+  background: var(--studio-hover);
+  border-color: var(--studio-border-strong);
+}
+
+.button:active {
+  background: var(--studio-border-strong);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--studio-accent-soft);
+  border-color: transparent;
+  color: var(--studio-accent-text);
+}
+
+.icon-button {
+  width: var(--control-size);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--studio-text-secondary);
+}
+
+.icon-button:hover {
+  border-color: transparent;
+  color: var(--studio-text);
+}
+
+.button.primary {
+  background: var(--studio-accent);
+  border-color: transparent;
+  color: var(--studio-on-accent);
+}
+
+.button.primary:hover,
+.button.primary:active {
+  background: var(--studio-accent-hover);
+}
+
+.button[aria-disabled="true"] {
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* Shortcut keys */
+
+.keys {
+  display: inline-flex;
+  gap: 3px;
+}
+
+kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--studio-text-secondary);
+  font: var(--text-xs) / 16px var(--font-ui);
+  text-align: center;
+}
+
+/* Sliders */
+
+.slider {
+  --slider-color: var(--studio-accent);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  color: var(--studio-text-secondary);
+}
+
+.slider output {
+  color: var(--studio-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  grid-column: 1 / -1;
+}
+
+.slider[data-axis] {
+  grid-template-columns: 14px 1fr 54px;
+  gap: var(--space-sm);
+  font-weight: var(--weight-medium);
+}
+
+.slider[data-axis] input {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.slider[data-axis] output {
+  grid-column: 3;
+  font-weight: 400;
+  text-align: right;
+}
+
+.slider[data-axis="x"] {
+  --slider-color: var(--axis-x);
+  color: var(--axis-x);
+}
+
+.slider[data-axis="y"] {
+  --slider-color: var(--axis-y);
+  color: var(--axis-y);
+}
+
+.slider[data-axis="z"] {
+  --slider-color: var(--axis-z);
+  color: var(--axis-z);
+}
+
+.slider input {
+  --track: linear-gradient(
+    to right,
+    var(--studio-border-strong) var(--from),
+    var(--slider-color) var(--from) var(--to),
+    var(--studio-border-strong) var(--to)
+  );
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.slider input::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--studio-text);
+}
+
+.slider input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--studio-text);
+}
+
+.slider input:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--studio-accent-soft);
+}
+
+.slider input:hover::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--studio-accent-soft);
+}
+
+.slider input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Fingers need larger targets than a mouse pointer. */
+@media (pointer: coarse) {
+  :root {
+    --control-size: 40px;
+  }
+
+  .slider input {
+    height: 36px;
+  }
+}

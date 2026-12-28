@@ -1,61 +1,148 @@
-import { useEffect } from 'react'
-import { useStudio, initialPose, type Mode, type Vector } from '../../store/useStudioStore'
-import { useLayout } from '../../store/useLayoutStore'
-const sliders = [
-  ['altitude','Altitude',0.6,2],
-  ['speed','Playback',0.2,2],
-  ['light','Sunlight',0,6]
-] as const
+import { panelMenu } from "../../commands/menus";
+import { useLayout } from "../../store/useLayoutStore";
+import { useStudio, type Vector } from "../../store/useStudioStore";
+import { useUi } from "../../store/useUiStore";
+import { contextMenu } from "../../utils/contextMenu";
+import CommandButton from "../controls/CommandButton";
+import Slider from "../controls/Slider";
 
-const modes = [['translate','Move','W'],['rotate','Rotate','E'],['scale','Scale','R']] as const
+const sceneSliders = [
+  ["altitude", "Altitude", 0.6, 2],
+  ["speed", "Playback speed", 0.2, 2],
+  ["light", "Sunlight", 0, 6],
+] as const;
 
-function select(mode:Mode){
-  useStudio.getState().update({mode,selected:true,playing:false})
+const modeSettings = {
+  translate: { title: "Offset", min: -5, max: 5, step: 0.01, factor: 1 },
+  rotate: {
+    title: "Rotation in degrees",
+    min: -180,
+    max: 180,
+    step: 1,
+    factor: 180 / Math.PI,
+  },
+  scale: { title: "Scale", min: 0.1, max: 5, step: 0.01, factor: 1 },
+} as const;
+
+const axes = ["x", "y", "z"] as const;
+
+function ObjectSection() {
+  const mode = useStudio((state) => state.mode);
+  const pose = useStudio((state) => state.pose);
+  const selected = useStudio((state) => state.selected);
+  const playing = useStudio((state) => state.playing);
+  const update = useStudio((state) => state.update);
+  const { title, min, max, step, factor } = modeSettings[mode];
+
+  return (
+    <section className="inspector-section" aria-labelledby="object-title">
+      <h3 id="object-title">Skimmer</h3>
+      <div className="tool-tabs" role="group" aria-label="Transform tool">
+        <CommandButton id="tool.translate" text="Move" />
+        <CommandButton id="tool.rotate" text="Rotate" />
+        <CommandButton id="tool.scale" text="Scale" />
+      </div>
+      {selected ? (
+        <>
+          <h4>{title}</h4>
+          {pose[mode].map((value, index) => (
+            <Slider
+              key={axes[index]}
+              label={axes[index].toUpperCase()}
+              axis={axes[index]}
+              value={value * factor}
+              min={min}
+              max={max}
+              step={step}
+              digits={2}
+              disabled={playing}
+              onChange={(next) => {
+                const vector: Vector = [...pose[mode]];
+                vector[index] = next / factor;
+                update({ pose: { ...pose, [mode]: vector } });
+              }}
+            />
+          ))}
+          <div className="button-row">
+            <CommandButton id="object.reset" text="Reset object" />
+            <button
+              type="button"
+              className="button"
+              onClick={() => update({ selected: false })}
+            >
+              Done
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="hint" lang="th">
+          คลิกยานหรือเลือกเครื่องมือเพื่อแก้ไข
+        </p>
+      )}
+    </section>
+  );
 }
 
-export default function Inspector(){
-  useEffect(()=>{
-    function keys(event:KeyboardEvent){
-      if(event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return
-      const item=modes.find(m=>m[2]===event.key.toUpperCase())
-      if(item) select(item[0])
-      if(event.key==='Escape') useStudio.getState().update({selected:false})
-    }
-    window.addEventListener('keydown',keys)
-    return ()=>window.removeEventListener('keydown',keys)
-  },[])
-  const state=useStudio()
-  // Keep this component mounted when collapsed because it owns the W/E/R shortcuts.
-  const collapsed=useLayout(s=>s.collapsed.inspector)
-  const {mode,pose,selected,playing,update}=state
-  const factor=mode==='rotate'?180/Math.PI:1
-  const limit=mode==='translate'?5:mode==='rotate'?180:5
-  return <aside id="panel-inspector" className="inspector studio-inspector" inert={collapsed}><h2>Inspector</h2>
-    <div className="tools">
-      {modes.map(([id,name,key])=><button key={id} onClick={()=>select(id)}
-        aria-pressed={selected && mode===id} className={selected && mode===id?'active':''}>
-        {name}<kbd>{key}</kbd></button>)}
-    </div>
-    {selected ? <div className="pose">
-      <small>SKIMMER　/　{mode==='translate'?'OFFSET':mode==='rotate'?'DEGREES':'SCALE'}</small>
-      {pose[mode].map((v,i)=><label key={i}>{'XYZ'[i]}
-        <input type="range" min={mode==='scale'?.1:-limit} max={limit}
-          step={mode==='rotate'?1:.01} value={v*factor} disabled={playing}
-          onChange={event=>{
-            const vector:Vector=[...pose[mode]]
-            vector[i]=event.target.valueAsNumber/factor
-            update({pose:{...pose,[mode]:vector}})
-          }}/>
-        <output>{(v*factor).toFixed(2)}</output>
-      </label>)}
-      <button onClick={()=>update({pose:initialPose})}>Reset object</button>
-      <button onClick={()=>update({selected:false})}>Done</button>
-    </div> : <p>คลิกยานหรือเลือกเครื่องมือเพื่อแก้ไข</p>}
-    {sliders.map(([key,name,min,max])=><label key={key}>{name}
-      <output>{state[key].toFixed(1)}</output>
-      <input type="range" min={min} max={max} step={0.1} value={state[key]}
-        onChange={e=>state.update({[key]:e.target.valueAsNumber})}/></label>)}
-    <button onClick={()=>state.update({reset:Date.now()})}>↺ Reset camera</button>
-    <p>ลากเพื่อหมุนกล้อง<br/>เลื่อนสองนิ้วเพื่อซูม<br/>คลิกขวาแล้วลากเพื่อแพน</p>
-  </aside>
+function SceneSlider({
+  name,
+  label,
+  min,
+  max,
+}: {
+  name: (typeof sceneSliders)[number][0];
+  label: string;
+  min: number;
+  max: number;
+}) {
+  const value = useStudio((state) => state[name]);
+  const update = useStudio((state) => state.update);
+
+  return (
+    <Slider
+      label={label}
+      value={value}
+      min={min}
+      max={max}
+      step={0.1}
+      digits={1}
+      onChange={(next) => update({ [name]: next })}
+    />
+  );
+}
+
+export default function Inspector() {
+  const collapsed = useLayout((state) => state.collapsed.inspector);
+  const fullscreen = useUi((state) => state.fullscreen);
+
+  return (
+    <aside
+      id="panel-inspector"
+      className="panel studio-inspector"
+      aria-labelledby="inspector-title"
+      inert={collapsed || fullscreen}
+      onContextMenu={contextMenu("Panels", panelMenu)}
+    >
+      <h2 id="inspector-title">Inspector</h2>
+      <ObjectSection />
+      <section className="inspector-section" aria-labelledby="settings-title">
+        <h3 id="settings-title">Scene</h3>
+        {sceneSliders.map(([name, label, min, max]) => (
+          <SceneSlider key={name} name={name} label={label} min={min} max={max} />
+        ))}
+      </section>
+      <section className="inspector-section" aria-labelledby="camera-title">
+        <h3 id="camera-title">Camera</h3>
+        <div className="button-row">
+          <CommandButton id="camera.reset" text="Reset camera" />
+        </div>
+        <p className="hint" lang="th">
+          ลากเพื่อหมุนกล้อง
+          <br />
+          เลื่อนสองนิ้วเพื่อซูม
+          <br />
+          คลิกขวาแล้วลากเพื่อแพน
+        </p>
+      </section>
+    </aside>
+  );
 }
