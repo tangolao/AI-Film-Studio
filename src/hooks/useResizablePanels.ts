@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 import gsap from "gsap";
 import { useLayout } from "../store/useLayoutStore";
+import { prefersReducedMotion } from "../utils/motion";
 import {
   clampSize,
   fitSizes,
@@ -67,7 +68,7 @@ export function useResizablePanels(rootRef: RefObject<HTMLElement | null>) {
 
     const animate =
       lastCollapsed.current !== collapsed &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      !prefersReducedMotion();
     lastCollapsed.current = collapsed;
 
     const current = (tracks.current ??= { ...next });

@@ -1,0 +1,288 @@
+/* Buttons */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: var(--control-size);
+  padding: 0 var(--space-md);
+  background: var(--studio-raised);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.button svg {
+  flex: none;
+}
+
+.button:hover {
+  background: var(--studio-hover);
+  border-color: var(--studio-border-strong);
+}
+
+.button:active {
+  background: var(--studio-border-strong);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--studio-accent-soft);
+  border-color: transparent;
+  color: var(--studio-accent-text);
+}
+
+.icon-button {
+  width: var(--control-size);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--studio-text-secondary);
+}
+
+.icon-button:hover {
+  border-color: transparent;
+  color: var(--studio-text);
+}
+
+.button.primary {
+  background: var(--studio-accent);
+  border-color: transparent;
+  color: var(--studio-on-accent);
+}
+
+.button.primary:hover,
+.button.primary:active {
+  background: var(--studio-accent-hover);
+}
+
+.button[aria-disabled="true"] {
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.button-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* Shortcut keys */
+
+.keys {
+  display: inline-flex;
+  gap: 3px;
+}
+
+kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--studio-border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--studio-text-secondary);
+  font: var(--text-xs) / 16px var(--font-ui);
+  text-align: center;
+}
+
+/* Sliders */
+
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  color: var(--studio-text-secondary);
+}
+
+.slider output {
+  color: var(--studio-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  grid-column: 1 / -1;
+}
+
+.slider input {
+  --track: linear-gradient(
+    to right,
+    var(--studio-accent) var(--to),
+    var(--studio-border-strong) var(--to)
+  );
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.slider input::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--studio-text);
+}
+
+.slider input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--studio-text);
+}
+
+.slider input:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--studio-accent-soft);
+}
+
+.slider input:hover::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--studio-accent-soft);
+}
+
+.slider input:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Text and number fields */
+
+.text-field,
+.number-field {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-size);
+  background: var(--studio-raised);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast);
+}
+
+.text-field {
+  padding: 0 var(--space-sm);
+}
+
+.text-field:hover,
+.number-field:hover {
+  border-color: var(--studio-border-strong);
+}
+
+.text-field:focus,
+.number-field:focus-within {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: -1px;
+}
+
+.text-field[aria-invalid],
+.number-field:has([aria-invalid]) {
+  outline: 2px solid var(--studio-danger);
+}
+
+.number-field {
+  display: flex;
+  align-items: center;
+}
+
+.number-field span {
+  flex: none;
+  padding: 0 2px 0 7px;
+  font-weight: var(--weight-medium);
+  line-height: calc(var(--control-size) - 2px);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.number-field[data-axis="x"] span {
+  color: var(--axis-x);
+}
+
+.number-field[data-axis="y"] span {
+  color: var(--axis-y);
+}
+
+.number-field[data-axis="z"] span {
+  color: var(--axis-z);
+}
+
+.number-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 0 6px 0 2px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.text-field:disabled,
+.number-field:has(:disabled) {
+  background: transparent;
+  color: var(--studio-text-muted);
+}
+
+/* Small buttons inside a row */
+
+.row-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--studio-text-muted);
+  cursor: pointer;
+}
+
+.row-button:hover {
+  color: var(--studio-text);
+}
+
+.row-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Fingers need larger targets than a mouse pointer. */
+@media (pointer: coarse) {
+  :root {
+    --control-size: 40px;
+  }
+
+  .slider input {
+    height: 36px;
+  }
+}

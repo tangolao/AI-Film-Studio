@@ -27,7 +27,7 @@ export const defaultCollapsed: PanelFlags = {
 };
 
 // Keep these two values in sync with the grid in App.css.
-const TOPBAR_HEIGHT = 60;
+const TOPBAR_HEIGHT = 48;
 const HANDLE_SIZE = 5;
 
 // The 3D viewport never gets smaller than this while panels are resized.

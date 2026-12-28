@@ -4,7 +4,28 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>ai-film-studio</title>
+    <meta name="description" content="A browser-based 3D animation and filmmaking studio" />
+    <title>AI Film Studio</title>
+    <script>
+      // Set the saved theme before the first paint to avoid a flash.
+      // Keep the key and values in sync with src/store/useThemeStore.ts.
+      (function () {
+        var theme = "dark";
+        try {
+          var saved = JSON.parse(localStorage.getItem("ai-film-studio:theme"));
+          var choice = saved && saved.state && saved.state.theme;
+          if (choice === "light" || choice === "system") theme = choice;
+        } catch {
+          // Storage is blocked or damaged. Use the default theme.
+        }
+        if (theme === "system") {
+          theme = matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

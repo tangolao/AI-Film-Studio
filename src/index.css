@@ -1,6 +1,61 @@
-*{box-sizing:border-box}
-body{margin:0;background:#0c1015;color:#edf1f4;font:14px system-ui,sans-serif;color-scheme:dark}
-button,input{cursor:pointer;font:inherit}
-button{background:#242b34;color:inherit;border:1px solid #343e48;border-radius:7px;padding:9px 14px}
-button:hover{border-color:#ffac65}
-input{width:100%;margin:12px 0;accent-color:#ffab60}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--studio-background);
+  color: var(--studio-text);
+  font: var(--text-md) / 1.45 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+h2 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+h3 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+h4 {
+  color: var(--studio-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+:focus-visible {
+  outline: 2px solid var(--studio-focus);
+  outline-offset: 1px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

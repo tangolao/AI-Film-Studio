@@ -1,5 +1,6 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useLayout } from "../../store/useLayoutStore";
+import { useUi } from "../../store/useUiStore";
 import type { PanelId } from "../../utils/workspaceLayout";
 
 type Props = {
@@ -22,13 +23,14 @@ export default function ResizeHandle({
   ...events
 }: Props) {
   const collapsed = useLayout((state) => state.collapsed[panel]);
+  const fullscreen = useUi((state) => state.fullscreen);
 
   return (
     <div
       className={`resize-handle resize-${panel}`}
       role="separator"
       tabIndex={0}
-      inert={collapsed}
+      inert={collapsed || fullscreen}
       title="Drag to resize. Double-click to reset."
       aria-label={label}
       aria-controls={`panel-${panel}`}
