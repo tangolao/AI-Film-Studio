@@ -1,0 +1,151 @@
+import {
+  Bone,
+  Copy,
+  EllipsisVertical,
+  Eye,
+  FileSearch,
+  Film,
+  Pencil,
+  Plus,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
+import type { DragEvent, MouseEvent } from "react";
+import {
+  askDeleteAsset,
+  askRelinkAsset,
+  askRenameAsset,
+} from "../../assets/assetActions";
+import { duplicateAsset } from "../../assets/library";
+import type { AssetRecord } from "../../assets/types";
+import type { MenuEntry } from "../../commands/types";
+import { addAsset } from "../../scene/actions";
+import { useAssets, useFileProblem } from "../../store/useAssetStore";
+import { useUi } from "../../store/useUiStore";
+import { contextMenu, openMenuBelow } from "../../utils/contextMenu";
+import { ASSET_DRAG_TYPE } from "../../utils/droppedFiles";
+import { formatSize } from "../../utils/formatSize";
+import AssetThumbnail from "./AssetThumbnail";
+import { categoryName } from "./categories";
+
+function assetMenu(asset: AssetRecord, hasProblem: boolean): MenuEntry[] {
+  const { id, name } = asset;
+  return [
+    {
+      label: "Add to scene",
+      Icon: Plus,
+      run: () => addAsset(asset),
+      isDisabled: () => hasProblem,
+    },
+    {
+      label: "Preview and details",
+      Icon: Eye,
+      run: () => useAssets.getState().setOpen(id),
+    },
+    "separator",
+    { label: "Rename", Icon: Pencil, run: () => askRenameAsset(id) },
+    {
+      label: "Duplicate entry",
+      Icon: Copy,
+      run: () =>
+        duplicateAsset(id).catch(() =>
+          useUi.getState().notify(`${name} was not duplicated.`),
+        ),
+    },
+    ...(hasProblem
+      ? [
+          {
+            label: "Find file",
+            Icon: FileSearch,
+            run: () => askRelinkAsset(id, name),
+          },
+        ]
+      : []),
+    "separator",
+    { label: "Delete", Icon: Trash2, run: () => askDeleteAsset(id) },
+  ];
+}
+
+export default function AssetCard({ asset }: { asset: AssetRecord }) {
+  const { id, name, category, size, model } = asset;
+  const problem = useFileProblem(asset);
+  const menu = assetMenu(asset, problem !== undefined);
+  const open = () => useAssets.getState().setOpen(id);
+
+  function startDrag(event: DragEvent) {
+    event.dataTransfer.setData(ASSET_DRAG_TYPE, id);
+    event.dataTransfer.effectAllowed = "copy";
+  }
+
+  return (
+    <li
+      className="asset-card"
+      draggable={!problem}
+      onDragStart={startDrag}
+      onContextMenu={contextMenu(name, menu)}
+    >
+      {/* The name button does the same for the keyboard. */}
+      <div className="asset-picture" aria-hidden="true" onClick={open}>
+        <AssetThumbnail asset={asset} />
+        <span className="asset-badges">
+          {model.clips.length > 0 && <Film size={12} />}
+          {model.skeletons.length > 0 && <Bone size={12} />}
+        </span>
+      </div>
+      <div className="asset-text">
+        <button type="button" className="asset-name" title={name} onClick={open}>
+          {name}
+        </button>
+        {problem ? (
+          <span className="asset-problem">
+            <TriangleAlert size={12} aria-hidden="true" />
+            {problem === "missing" ? "File missing" : "File damaged"}
+          </span>
+        ) : (
+          <span>
+            {categoryName(category)}
+            <span className="asset-size">, {formatSize(size)}</span>
+            {model.clips.length > 0 && (
+              <span className="visually-hidden">, animated</span>
+            )}
+          </span>
+        )}
+      </div>
+      <div className="asset-buttons">
+        {problem ? (
+          <button
+            type="button"
+            className="row-button"
+            aria-label={`Find the file of ${name}`}
+            data-tooltip="Find file"
+            onClick={() => void askRelinkAsset(id, name)}
+          >
+            <FileSearch size={14} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="row-button"
+            aria-label={`Add ${name} to the scene`}
+            data-tooltip="Add to scene"
+            onClick={() => addAsset(asset)}
+          >
+            <Plus size={15} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          className="row-button"
+          aria-label={`More actions for ${name}`}
+          aria-haspopup="menu"
+          data-tooltip="More actions"
+          onClick={(event: MouseEvent<HTMLButtonElement>) =>
+            openMenuBelow(event.currentTarget, name, menu)
+          }
+        >
+          <EllipsisVertical size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </li>
+  );
+}

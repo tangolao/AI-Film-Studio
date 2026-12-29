@@ -62,7 +62,12 @@
   background: var(--studio-accent-hover);
 }
 
-.button[aria-disabled="true"] {
+.button.danger {
+  border-color: var(--studio-danger);
+  color: var(--studio-danger);
+}
+
+.button:is([aria-disabled="true"], :disabled) {
   background: transparent;
   opacity: 0.4;
   cursor: default;
@@ -251,6 +256,50 @@ kbd {
   color: var(--studio-text-muted);
 }
 
+/* Menus of the browser */
+
+select {
+  min-width: 0;
+  height: 26px;
+  padding: 0 2px;
+  background: var(--studio-raised);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-sm);
+  color: var(--studio-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+select:disabled {
+  opacity: 0.5;
+}
+
+.select-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 150px);
+  align-items: center;
+  color: var(--studio-text-secondary);
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--studio-text-secondary);
+}
+
+.check-row input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--studio-accent);
+}
+
+.problem-text {
+  color: var(--studio-danger);
+  font-size: var(--text-sm);
+}
+
 /* Small buttons inside a row */
 
 .row-button {
@@ -283,6 +332,10 @@ kbd {
   }
 
   .slider input {
+    height: 36px;
+  }
+
+  select {
     height: 36px;
   }
 }

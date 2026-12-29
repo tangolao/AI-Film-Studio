@@ -10,6 +10,7 @@ import gsap from "gsap";
 import {
   Box3,
   MOUSE,
+  Plane,
   Raycaster,
   Sphere,
   TOUCH,
@@ -23,17 +24,23 @@ import { isVisible } from "../../scene/hierarchy";
 import { getNode, viewportRuntime } from "../../scene/runtime";
 import type { ObjectId } from "../../scene/types";
 import { useEditor, type OrthographicView } from "../../store/useEditorStore";
-import { usePlayback } from "../../store/usePlaybackStore";
+import { useShotIndex } from "../../store/usePlaybackStore";
 import { useScene } from "../../store/useSceneStore";
-import { shotAt, shots } from "../../types/studio";
+import { useTimeline } from "../../store/useTimelineStore";
 import { prefersReducedMotion } from "../../utils/motion";
 
 type Controls = ComponentRef<typeof OrbitControls>;
 
-// The point that every shot looks at.
 const FOCUS: [number, number, number] = [0, 1, 0];
 const FOCUS_POINT = new Vector3(...FOCUS);
 const START: [number, number, number] = [5, 3, 7];
+
+const GROUND = new Plane(new Vector3(0, 1, 0));
+const MAX_DROP = 200;
+
+// The river scenery ends here. Other scenes can hold large environments.
+const RIVER_DISTANCE = 30;
+const MAX_DISTANCE = 400;
 
 const FAR_AWAY = 100;
 const VISIBLE_UNITS = 10;
@@ -76,7 +83,9 @@ function measureObjects(ids: ObjectId[]) {
 export default function CameraRig() {
   const view = useEditor((state) => state.view);
   const reset = useEditor((state) => state.cameraReset);
-  const shot = usePlayback((state) => shotAt(state.time));
+  const isRiver = useScene((state) => state.environment.preset === "river");
+  const shotIndex = useShotIndex();
+  const shot = useTimeline((state) => state.shots[shotIndex]);
   const get = useThree((state) => state.get);
 
   const [perspective, setPerspective] =
@@ -87,6 +96,8 @@ export default function CameraRig() {
   const orthographicControls = useRef<Controls>(null);
   const animation = useRef<gsap.core.Animation | null>(null);
   const lastView = useRef(view);
+  /** The shot and reset number that a saved camera was used for. */
+  const usedSavedCamera = useRef<string | null>(null);
 
   const isPerspective = view === "perspective";
 
@@ -95,7 +106,23 @@ export default function CameraRig() {
     const target = perspectiveControls.current?.target;
     if (!perspective || !target) return;
 
-    const [x, y, z] = shots[shot].eye;
+    // A project that was just opened starts at its saved camera.
+    const flightKey = `${shot.id}-${reset}`;
+    const { savedCamera } = viewportRuntime;
+    if (savedCamera) {
+      viewportRuntime.savedCamera = null;
+      usedSavedCamera.current = flightKey;
+      perspective.position.set(...savedCamera.position);
+      target.set(...savedCamera.target);
+      perspective.lookAt(target);
+      return;
+    }
+    // React can run this effect twice in development.
+    if (usedSavedCamera.current === flightKey) return;
+    usedSavedCamera.current = null;
+
+    const [x, y, z] = shot.camera.position;
+    const [targetX, targetY, targetZ] = shot.camera.target;
     const flight = gsap
       .timeline({
         defaults: { duration: 1.8, ease: "power2.inOut" },
@@ -105,7 +132,7 @@ export default function CameraRig() {
       })
       .to(perspective.position, { x, y, z }, 0)
       // Panning moves the orbit target, so it must return with the camera.
-      .to(target, { x: FOCUS[0], y: FOCUS[1], z: FOCUS[2] }, 0);
+      .to(target, { x: targetX, y: targetY, z: targetZ }, 0);
 
     animation.current = flight;
     return () => {
@@ -143,18 +170,31 @@ export default function CameraRig() {
         : orthographicControls.current;
     }
 
-    viewportRuntime.api = {
-      pick(clientX, clientY) {
-        const { camera, gl } = get();
-        const box = gl.domElement.getBoundingClientRect();
-        raycaster.setFromCamera(
-          new Vector2(
-            ((clientX - box.left) / box.width) * 2 - 1,
-            1 - ((clientY - box.top) / box.height) * 2,
-          ),
-          camera,
-        );
+    /** Points the ray at a position in the browser window. */
+    function aim(clientX: number, clientY: number) {
+      const { camera, gl } = get();
+      const box = gl.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(
+        new Vector2(
+          ((clientX - box.left) / box.width) * 2 - 1,
+          1 - ((clientY - box.top) / box.height) * 2,
+        ),
+        camera,
+      );
+    }
 
+    viewportRuntime.api = {
+      groundPoint(clientX, clientY) {
+        aim(clientX, clientY);
+        const point = raycaster.ray.intersectPlane(GROUND, new Vector3());
+        // Near the horizon, the ground is too far away to be useful.
+        return point && point.distanceTo(raycaster.ray.origin) < MAX_DROP
+          ? point.toArray()
+          : null;
+      },
+
+      pick(clientX, clientY) {
+        aim(clientX, clientY);
         const scene = useScene.getState();
         const roots = scene.rootIds.flatMap((id) => getNode(id) ?? []);
         for (const hit of raycaster.intersectObjects(roots, true)) {
@@ -215,6 +255,14 @@ export default function CameraRig() {
         animation.current = move;
       },
 
+      getCamera() {
+        const controls = perspectiveControls.current;
+        return {
+          position: controls?.object.position.toArray() ?? START,
+          target: controls?.target.toArray() ?? FOCUS,
+        };
+      },
+
       getTarget() {
         return activeControls()?.target.toArray() ?? FOCUS;
       },
@@ -255,7 +303,7 @@ export default function CameraRig() {
           enableDamping
           dampingFactor={0.08}
           minDistance={0.8}
-          maxDistance={30}
+          maxDistance={isRiver ? RIVER_DISTANCE : MAX_DISTANCE}
           maxPolarAngle={Math.PI * 0.49}
           onStart={stopAnimation}
         />

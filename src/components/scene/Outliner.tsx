@@ -12,6 +12,7 @@ import {
 import { canSetParent, isLocked, visibleRows } from "../../scene/hierarchy";
 import type { ObjectId } from "../../scene/types";
 import { activeIdOf, useEditor } from "../../store/useEditorStore";
+import AddButton from "../controls/AddButton";
 import { useScene } from "../../store/useSceneStore";
 import { contextMenu } from "../../utils/contextMenu";
 import OutlinerRow, { type DropPlace } from "./OutlinerRow";
@@ -170,19 +171,22 @@ export default function Outliner() {
 
   return (
     <div className="outliner">
-      <label className="search">
-        <Search size={14} aria-hidden="true" />
-        <input
-          type="search"
-          placeholder="Search objects"
-          aria-label="Search objects"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setSearch("");
-          }}
-        />
-      </label>
+      <div className="search-row">
+        <label className="search">
+          <Search size={14} aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Search objects"
+            aria-label="Search objects"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setSearch("");
+            }}
+          />
+        </label>
+        <AddButton />
+      </div>
 
       <div
         ref={tree}

@@ -2,9 +2,9 @@ import { ChevronDown, Minimize } from "lucide-react";
 import { getCommand } from "../../commands/commands";
 import { cameraMenu } from "../../commands/menus";
 import { useEditor } from "../../store/useEditorStore";
-import { usePlayback } from "../../store/usePlaybackStore";
+import { useShotIndex } from "../../store/usePlaybackStore";
+import { useTimeline } from "../../store/useTimelineStore";
 import { useUi } from "../../store/useUiStore";
-import { shotAt, shots } from "../../types/studio";
 import { openMenuBelow } from "../../utils/contextMenu";
 import CommandButton from "../controls/CommandButton";
 import PlayButton from "../timeline/PlayButton";
@@ -13,7 +13,8 @@ import Timecode from "../timeline/Timecode";
 const MENU_LABEL = "Camera and view";
 
 function CameraMenuButton() {
-  const shot = usePlayback((state) => shotAt(state.time));
+  const shot = useShotIndex();
+  const shots = useTimeline((state) => state.shots);
   const view = useEditor((state) => state.view);
   const isOpen = useUi((state) => state.menu?.label === MENU_LABEL);
   const isShot = view === "perspective";

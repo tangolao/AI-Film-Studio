@@ -6,6 +6,9 @@ const addMenu: MenuEntry[] = [
   ...primitiveKinds.map((kind) => `add.${kind}` as const),
   "separator",
   "add.group",
+  "separator",
+  "assets.show",
+  "assets.import",
 ];
 
 /** Opens the menu below a button, or in the 3D view for the shortcut. */

@@ -33,8 +33,13 @@ export const primitiveKinds = [
 
 export type PrimitiveKind = (typeof primitiveKinds)[number];
 
-/** Points to a model. Imported GLB files can become another source later. */
-export type AssetReference = { source: "builtin"; id: "skimmer" };
+/** Points to a model. Library assets are imported files, see assets/types.ts. */
+export type AssetReference =
+  | { source: "builtin"; id: "skimmer" }
+  | { source: "library"; id: string };
+
+/** The animation clip that an object plays along the timeline. */
+export type ClipSettings = { clip: string; speed: number; loop: boolean };
 
 /** Procedural movement between an object and its parent. */
 export type MotionId = "hover";
@@ -60,6 +65,7 @@ export type SceneObject = {
   /** Models bring their own materials, so this is only set for primitives. */
   material: Material | null;
   motion: MotionId | null;
+  animation: ClipSettings | null;
   transform: Transform;
   visible: boolean;
   locked: boolean;
@@ -68,15 +74,18 @@ export type SceneObject = {
   metadata: Record<string, JsonValue>;
 };
 
+export const environmentPresets = ["river", "empty"] as const;
+export type EnvironmentPreset = (typeof environmentPresets)[number];
+
 export type EnvironmentSettings = {
-  preset: "river";
+  preset: EnvironmentPreset;
   sunlight: number;
   /** The base height of the hover motion. */
   altitude: number;
 };
 
+/** The project file around the scene has the schema version. */
 export type SceneData = {
-  version: 1;
   objects: Record<ObjectId, SceneObject>;
   rootIds: ObjectId[];
   environment: EnvironmentSettings;

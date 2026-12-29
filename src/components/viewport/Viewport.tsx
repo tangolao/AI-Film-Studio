@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { useViewportDrop } from "../../hooks/useViewportDrop";
 import { useViewportPointer } from "../../hooks/useViewportPointer";
 import { usePlayback } from "../../store/usePlaybackStore";
 import { useUi } from "../../store/useUiStore";
@@ -18,6 +19,7 @@ function PlaybackClock() {
 export default function Viewport() {
   const fullscreen = useUi((state) => state.fullscreen);
   const pointerEvents = useViewportPointer();
+  const { isDropping, dropEvents } = useViewportDrop();
 
   useEffect(() => {
     // The browser can also leave fullscreen, for example with the Escape key.
@@ -33,7 +35,9 @@ export default function Viewport() {
       id="viewport"
       className={`studio-viewport ${fullscreen ? "is-fullscreen" : ""}`}
       aria-label="3D viewport"
+      data-dropping={isDropping || undefined}
       {...pointerEvents}
+      {...dropEvents}
     >
       <Canvas gl={{ preserveDrawingBuffer: true }} dpr={[1, 1.5]}>
         <PlaybackClock />

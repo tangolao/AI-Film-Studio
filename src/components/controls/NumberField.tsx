@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
+import { beginPointerGesture } from "../../history/pointerGesture";
 
 type Props = {
   label: string;
@@ -12,10 +13,11 @@ type Props = {
   onChange: (value: number) => void;
 };
 
-/** Shows two decimals. The scene keeps the exact value. */
+/** Shows two decimals, or four for small values. The scene keeps all of them. */
 function format(value: number) {
+  const digits = Math.abs(value) < 0.1 ? 10_000 : 100;
   // Adding zero turns -0 into 0.
-  return String(Math.round(value * 100) / 100 + 0);
+  return String(Math.round(value * digits) / digits + 0);
 }
 
 /** Reads a number. A comma also works as the decimal separator. */
@@ -69,6 +71,7 @@ export default function NumberField({
     if (disabled || event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    beginPointerGesture(`Change ${label.toLowerCase()}`);
     drag.current = { x: event.clientX, value };
   }
 
@@ -97,6 +100,7 @@ export default function NumberField({
         autoComplete="off"
         aria-label={label}
         aria-invalid={isInvalid || undefined}
+        data-draft={draft === null ? "none" : "editing"}
         value={draft ?? format(value)}
         disabled={disabled}
         onFocus={(event) => event.currentTarget.select()}

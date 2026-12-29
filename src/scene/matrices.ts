@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { motionOffset } from "./motion";
 import type { ObjectId, SceneData, SceneObject, Transform } from "./types";
 
-export const MIN_SCALE = 0.01;
+export const MIN_SCALE = 0.001;
 
 export function transformToMatrix(transform: Transform): Matrix4 {
   return new Matrix4().compose(

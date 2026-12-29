@@ -1,5 +1,7 @@
-import { Grid3x3, Play, Ruler } from "lucide-react";
+import { Clapperboard, File, Grid3x3, Pencil, Play, Ruler } from "lucide-react";
 import { useEditor, type SnapSettings } from "../store/useEditorStore";
+import { useTimeline } from "../store/useTimelineStore";
+import { useUi } from "../store/useUiStore";
 import { goToShot } from "../utils/playback";
 import type { MenuAction, MenuEntry } from "./types";
 
@@ -23,6 +25,7 @@ const displayMenu: MenuEntry[] = ["view.grid", "view.axes", "view.environment"];
 
 export const viewportMenu: MenuEntry[] = [
   "add.menu",
+  "assets.show",
   "object.selectAll",
   "separator",
   "camera.frameAll",
@@ -80,8 +83,54 @@ export const timelineMenu: MenuEntry[] = [
   "layout.reset",
 ];
 
+export const fileMenu: MenuEntry[] = [
+  "file.new",
+  "file.open",
+  "file.recent",
+  "separator",
+  "file.save",
+  "file.saveAs",
+  "file.rename",
+  "separator",
+  "file.import",
+  "file.exportPackage",
+  "file.export",
+  "separator",
+  "assets.import",
+  "assets.starter",
+  "separator",
+  "file.exportImage",
+];
+
+export const editMenu: MenuEntry[] = [
+  "edit.undo",
+  "edit.redo",
+  "separator",
+  "object.duplicate",
+  "object.delete",
+  "separator",
+  "object.selectAll",
+  "object.deselect",
+];
+
+/** A menu item that opens another menu in the same corner. */
+function subMenu(
+  label: string,
+  Icon: MenuAction["Icon"],
+  entries: MenuEntry[],
+): MenuAction {
+  return {
+    label,
+    Icon,
+    run: () => useUi.getState().openMenu({ label, entries, x: 16, y: 62 }),
+  };
+}
+
 /** Holds the toolbar actions that do not fit on a small screen. */
 export const mainMenu: MenuEntry[] = [
+  subMenu("File", File, fileMenu),
+  subMenu("Edit", Pencil, editMenu),
+  "separator",
   "add.menu",
   "tool.select",
   "tool.translate",
@@ -98,8 +147,13 @@ export const mainMenu: MenuEntry[] = [
 ];
 
 export function shotMenu(index: number): MenuEntry[] {
+  const { name } = useTimeline.getState().shots[index];
   return [
-    `shot.${index + 1}`,
+    {
+      label: `Go to ${name}`,
+      Icon: Clapperboard,
+      run: () => goToShot(index),
+    },
     { label: "Play from here", Icon: Play, run: () => goToShot(index, true) },
     "separator",
     "camera.reset",

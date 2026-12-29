@@ -110,6 +110,7 @@ function MenuPopup({ menu }: { menu: OpenMenu }) {
         }
 
         const command = readEntry(entry);
+        if (command.isHidden?.()) return null;
         const checked = command.isActive?.();
         const disabled = command.isDisabled?.() ?? false;
         const shortcut = command.shortcuts?.[0];
@@ -138,7 +139,7 @@ function MenuPopup({ menu }: { menu: OpenMenu }) {
             onClick={() => {
               if (disabled) return;
               close();
-              command.run();
+              void command.run();
             }}
           >
             <command.Icon size={15} aria-hidden="true" />

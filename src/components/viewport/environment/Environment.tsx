@@ -4,9 +4,22 @@ import River from "./River";
 
 const SKY = "#f6d5ae";
 const FOG_ARGS: [string] = [SKY];
+const STUDIO_GRAY = "#3c4044";
 
-/** Sky, fog, light, and scenery. Editable objects are in SceneObjects. */
-export default function Environment() {
+/** A plain gray space with even light, for new projects. */
+function EmptyEnvironment() {
+  const sunlight = useScene((state) => state.environment.sunlight);
+  return (
+    <>
+      <color attach="background" args={[STUDIO_GRAY]} />
+      <hemisphereLight intensity={1.6} color="#ffffff" groundColor="#8a8d90" />
+      <directionalLight position={[4, 7, 3]} intensity={sunlight} />
+    </>
+  );
+}
+
+/** The sky, fog, light, and scenery of the River Run demo. */
+function RiverEnvironment() {
   const sunlight = useScene((state) => state.environment.sunlight);
   const showEnvironment = useEditor((state) => state.showEnvironment);
   const view = useEditor((state) => state.view);
@@ -35,4 +48,10 @@ export default function Environment() {
       </group>
     </>
   );
+}
+
+/** Everything around the scene. Editable objects are in SceneObjects. */
+export default function Environment() {
+  const preset = useScene((state) => state.environment.preset);
+  return preset === "river" ? <RiverEnvironment /> : <EmptyEnvironment />;
 }

@@ -1,32 +1,64 @@
 import type { CSSProperties } from "react";
 import { shotMenu, timelineMenu } from "../../commands/menus";
 import { useLayout } from "../../store/useLayoutStore";
-import { usePlayback } from "../../store/usePlaybackStore";
+import { usePlayback, useShotIndex } from "../../store/usePlaybackStore";
+import { useTimeline } from "../../store/useTimelineStore";
 import { useUi } from "../../store/useUiStore";
-import { duration, seconds, shotAt, shots } from "../../types/studio";
+import { durationOf, shotIndexAt } from "../../timeline/timeline";
 import { contextMenu } from "../../utils/contextMenu";
 import { goToShot } from "../../utils/playback";
 import CommandButton from "../controls/CommandButton";
 import PlayButton from "./PlayButton";
 import Timecode from "./Timecode";
 
-const marks = Array.from({ length: duration + 1 }, (_, second) => second);
+/** Finds a distance between numbers that leaves enough space for them. */
+function markStep(duration: number) {
+  const steps = [1, 5, 10, 30, 60, 300, 600];
+  return steps.find((step) => duration / step <= 40) ?? 1800;
+}
 
-function percent(time: number) {
+function percent(time: number, duration: number) {
   return `${(time / duration) * 100}%`;
+}
+
+function Ruler() {
+  const shots = useTimeline((state) => state.shots);
+  const duration = durationOf(shots);
+  const step = markStep(duration);
+  const count = Math.floor(duration / step) + 1;
+
+  return (
+    <div className="ruler" aria-hidden="true">
+      {Array.from({ length: count }, (_, index) => {
+        const second = index * step;
+        return (
+          <span
+            key={second}
+            className={index % 5 === 0 ? "major" : undefined}
+            data-end={second === duration || undefined}
+            style={{ left: percent(second, duration) }}
+          >
+            {second}
+          </span>
+        );
+      })}
+    </div>
+  );
 }
 
 /** The time slider and the playhead line. Only this part renders on playback. */
 function Scrubber() {
   const time = usePlayback((state) => state.time);
   const update = usePlayback((state) => state.update);
+  const shots = useTimeline((state) => state.shots);
+  const duration = durationOf(shots);
 
   return (
     <>
       <input
         className="scrubber"
         aria-label="Timeline"
-        aria-valuetext={`${time.toFixed(1)} seconds, ${shots[shotAt(time)].name}`}
+        aria-valuetext={`${time.toFixed(1)} seconds, ${shots[shotIndexAt(shots, time)].name}`}
         type="range"
         min="0"
         max={duration}
@@ -36,7 +68,7 @@ function Scrubber() {
           update({ time: event.target.valueAsNumber, playing: false })
         }
       />
-      <div className="playhead" style={{ left: percent(time) }} />
+      <div className="playhead" style={{ left: percent(time, duration) }} />
     </>
   );
 }
@@ -44,7 +76,8 @@ function Scrubber() {
 export default function Timeline() {
   const collapsed = useLayout((state) => state.collapsed.timeline);
   const fullscreen = useUi((state) => state.fullscreen);
-  const selected = usePlayback((state) => shotAt(state.time));
+  const selected = useShotIndex();
+  const shots = useTimeline((state) => state.shots);
 
   return (
     <footer
@@ -69,24 +102,14 @@ export default function Timeline() {
       </div>
 
       <div className="track">
-        <div className="ruler" aria-hidden="true">
-          {marks.map((second) => (
-            <span
-              key={second}
-              className={second % seconds === 0 ? "major" : undefined}
-              style={{ left: percent(second) }}
-            >
-              {second}
-            </span>
-          ))}
-        </div>
+        <Ruler />
         <div className="clips">
           {shots.map((shot, index) => (
             <button
-              key={shot.name}
+              key={shot.id}
               type="button"
               className="clip"
-              style={{ "--length": seconds } as CSSProperties}
+              style={{ "--length": shot.duration } as CSSProperties}
               aria-label={`Go to ${shot.name}`}
               aria-current={selected === index || undefined}
               onClick={() => goToShot(index)}

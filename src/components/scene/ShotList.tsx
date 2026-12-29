@@ -1,17 +1,18 @@
 import { shotMenu } from "../../commands/menus";
-import { usePlayback } from "../../store/usePlaybackStore";
-import { seconds, shotAt, shots } from "../../types/studio";
+import { useShotIndex } from "../../store/usePlaybackStore";
+import { useTimeline } from "../../store/useTimelineStore";
 import { contextMenu } from "../../utils/contextMenu";
 import { goToShot } from "../../utils/playback";
 
 export default function ShotList() {
-  const selected = usePlayback((state) => shotAt(state.time));
+  const selected = useShotIndex();
+  const shots = useTimeline((state) => state.shots);
 
   return (
     <>
       <ol className="shot-list">
         {shots.map((shot, index) => (
-          <li key={shot.name}>
+          <li key={shot.id}>
             <button
               type="button"
               className="shot"
@@ -21,7 +22,7 @@ export default function ShotList() {
             >
               <span className="shot-number">{index + 1}</span>
               <span className="shot-name">{shot.name}</span>
-              <span className="shot-length">{seconds} s</span>
+              <span className="shot-length">{shot.duration} s</span>
             </button>
           </li>
         ))}

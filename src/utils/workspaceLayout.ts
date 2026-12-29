@@ -9,7 +9,7 @@ export const panelLimits: Record<
   PanelId,
   { min: number; max: number; initial: number }
 > = {
-  scene: { min: 160, max: 400, initial: 220 },
+  scene: { min: 210, max: 480, initial: 260 },
   inspector: { min: 200, max: 450, initial: 280 },
   timeline: { min: 130, max: 400, initial: 180 },
 };

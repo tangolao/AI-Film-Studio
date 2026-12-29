@@ -1,8 +1,8 @@
 import { panelMenu } from "../../commands/menus";
 import { setEnvironment } from "../../scene/actions";
 import { useLayout } from "../../store/useLayoutStore";
-import { usePlayback } from "../../store/usePlaybackStore";
 import { useScene } from "../../store/useSceneStore";
+import { useTimeline } from "../../store/useTimelineStore";
 import { useUi } from "../../store/useUiStore";
 import { contextMenu } from "../../utils/contextMenu";
 import CommandButton from "../controls/CommandButton";
@@ -11,8 +11,8 @@ import ObjectSection from "./ObjectSection";
 
 function SceneSection() {
   const { altitude, sunlight } = useScene((state) => state.environment);
-  const speed = usePlayback((state) => state.speed);
-  const update = usePlayback((state) => state.update);
+  const speed = useTimeline((state) => state.playbackSpeed);
+  const setSpeed = useTimeline((state) => state.setPlaybackSpeed);
 
   return (
     <section className="inspector-section" aria-labelledby="settings-title">
@@ -33,7 +33,7 @@ function SceneSection() {
         max={2}
         step={0.1}
         digits={1}
-        onChange={(value) => update({ speed: value })}
+        onChange={setSpeed}
       />
       <Slider
         label="Sunlight"

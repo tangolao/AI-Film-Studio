@@ -1,12 +1,17 @@
 import { useEditor } from "../store/useEditorStore";
 import { usePlayback } from "../store/usePlaybackStore";
-import { duration, seconds, shotAt, shots } from "../types/studio";
+import {
+  currentDuration,
+  currentShotIndex,
+  useTimeline,
+} from "../store/useTimelineStore";
+import { shotStart } from "../timeline/timeline";
 
 const STEP = 0.1;
 
 export function togglePlayback() {
   const { playing, time, update } = usePlayback.getState();
-  update({ playing: !playing, time: time >= duration ? 0 : time });
+  update({ playing: !playing, time: time >= currentDuration() ? 0 : time });
 }
 
 export function goToStart() {
@@ -21,26 +26,32 @@ export function resetCamera() {
 
 /** Moves to the start of a shot and returns the camera to its preset. */
 export function goToShot(index: number, play = false) {
-  usePlayback.getState().update({ time: index * seconds, playing: play });
+  const { shots } = useTimeline.getState();
+  usePlayback
+    .getState()
+    .update({ time: shotStart(shots, index), playing: play });
   resetCamera();
 }
 
 export function goToPreviousShot() {
   const { time } = usePlayback.getState();
-  const shot = shotAt(time);
+  const { shots } = useTimeline.getState();
+  const shot = currentShotIndex(time);
   // Go to the start of this shot first, like most video editors do.
-  const isAtStart = time - shot * seconds < STEP;
+  const isAtStart = time - shotStart(shots, shot) < STEP;
   goToShot(isAtStart ? Math.max(0, shot - 1) : shot);
 }
 
 export function goToNextShot() {
-  goToShot(Math.min(shots.length - 1, shotAt(usePlayback.getState().time) + 1));
+  const { shots } = useTimeline.getState();
+  const next = currentShotIndex(usePlayback.getState().time) + 1;
+  goToShot(Math.min(shots.length - 1, next));
 }
 
 export function stepTime(direction: 1 | -1) {
   const { time, update } = usePlayback.getState();
   const next = Math.round((time + direction * STEP) * 100) / 100;
-  update({ time: Math.min(duration, Math.max(0, next)), playing: false });
+  update({ time: Math.min(currentDuration(), Math.max(0, next)), playing: false });
 }
 
 /** Formats seconds as minutes, seconds, and hundredths: 00:05.00 */

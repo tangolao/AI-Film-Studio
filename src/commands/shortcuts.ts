@@ -1,6 +1,8 @@
 import { commands } from "./commands";
 import type { Command, CommandId, Shortcut } from "./types";
 
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+
 const keyLabels: Record<string, string> = {
   " ": "Space",
   Escape: "Esc",
@@ -13,18 +15,24 @@ const keyLabels: Record<string, string> = {
 };
 
 /** The keys to show for a shortcut, such as ["Shift", "E"]. */
-export function shortcutKeys({ key, shift }: Shortcut) {
-  const label = keyLabels[key] ?? key;
-  return shift ? ["Shift", label] : [label];
+export function shortcutKeys({ key, shift, mod }: Shortcut) {
+  return [
+    ...(mod ? [isMac ? "⌘" : "Ctrl"] : []),
+    ...(shift ? ["Shift"] : []),
+    keyLabels[key] ?? key,
+  ];
 }
 
 /** The value for the aria-keyshortcuts attribute. */
 export function ariaShortcuts(command: Command) {
   return command.shortcuts
-    ?.map(({ key, shift }) => {
-      const name = key === " " ? "Space" : key;
-      return shift ? `Shift+${name}` : name;
-    })
+    ?.map(({ key, shift, mod }) =>
+      [
+        ...(mod ? [isMac ? "Meta" : "Control"] : []),
+        ...(shift ? ["Shift"] : []),
+        key === " " ? "Space" : key,
+      ].join("+"),
+    )
     .join(" ");
 }
 
@@ -45,6 +53,9 @@ function readKey(event: KeyboardEvent) {
 /** Finds a command. If two share a key, the one that can run is used. */
 export function findShortcut(event: KeyboardEvent): CommandId | undefined {
   const pressed = readKey(event);
+  const hasMod = isMac ? event.metaKey : event.ctrlKey;
+  // Leave all other combinations to the browser and the system.
+  if (event.altKey || (isMac ? event.ctrlKey : event.metaKey)) return;
   // Other keys, such as "?", need Shift on some keyboards but not on others.
   const usesShift = /^[A-Z0-9]$/.test(pressed);
 
@@ -52,10 +63,12 @@ export function findShortcut(event: KeyboardEvent): CommandId | undefined {
 
   for (const [id, command] of commands) {
     const matches = command.shortcuts?.some(
-      ({ key, shift = false }) =>
-        key === pressed && (!usesShift || shift === event.shiftKey),
+      ({ key, shift = false, mod = false }) =>
+        key === pressed &&
+        mod === hasMod &&
+        (!usesShift || shift === event.shiftKey),
     );
-    if (!matches) continue;
+    if (!matches || command.isHidden?.()) continue;
     if (!command.isDisabled?.()) return id;
     disabledId ??= id;
   }

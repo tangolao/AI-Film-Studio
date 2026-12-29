@@ -1,27 +1,40 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { panelMenu } from "../../commands/menus";
-import { useLayout, type SceneTab } from "../../store/useLayoutStore";
+import { sceneTabs, useLayout, type SceneTab } from "../../store/useLayoutStore";
 import { useUi } from "../../store/useUiStore";
 import { contextMenu } from "../../utils/contextMenu";
-import AddButton from "../controls/AddButton";
+import AssetPanel from "../assets/AssetPanel";
+import HistoryPanel from "./HistoryPanel";
 import Outliner from "./Outliner";
 import ShotList from "./ShotList";
 
-const tabs: { id: SceneTab; label: string }[] = [
-  { id: "objects", label: "Objects" },
-  { id: "shots", label: "Shots" },
-];
+const tabLabels: Record<SceneTab, string> = {
+  objects: "Objects",
+  assets: "Assets",
+  shots: "Shots",
+  history: "History",
+};
+
+const tabContent: Record<SceneTab, () => ReactNode> = {
+  objects: Outliner,
+  assets: AssetPanel,
+  shots: ShotList,
+  history: HistoryPanel,
+};
 
 export default function ScenePanel() {
   const collapsed = useLayout((state) => state.collapsed.scene);
   const tab = useLayout((state) => state.sceneTab);
   const setTab = useLayout((state) => state.setSceneTab);
+  const Content = tabContent[tab];
   const fullscreen = useUi((state) => state.fullscreen);
 
   function switchTab(event: KeyboardEvent) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const next = tab === "objects" ? "shots" : "objects";
+    const step = event.key === "ArrowRight" ? 1 : sceneTabs.length - 1;
+    const next =
+      sceneTabs[(sceneTabs.indexOf(tab) + step) % sceneTabs.length];
     setTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
@@ -36,7 +49,7 @@ export default function ScenePanel() {
     >
       <div className="scene-header">
         <div className="tabs" role="tablist" aria-label="Scene panel">
-          {tabs.map(({ id, label }) => (
+          {sceneTabs.map((id) => (
             <button
               key={id}
               id={`tab-${id}`}
@@ -48,11 +61,10 @@ export default function ScenePanel() {
               onClick={() => setTab(id)}
               onKeyDown={switchTab}
             >
-              {label}
+              {tabLabels[id]}
             </button>
           ))}
         </div>
-        {tab === "objects" && <AddButton />}
       </div>
       <div
         id="scene-content"
@@ -60,7 +72,7 @@ export default function ScenePanel() {
         role="tabpanel"
         aria-labelledby={`tab-${tab}`}
       >
-        {tab === "objects" ? <Outliner /> : <ShotList />}
+        <Content />
       </div>
     </aside>
   );

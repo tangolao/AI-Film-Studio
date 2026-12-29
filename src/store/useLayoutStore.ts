@@ -10,7 +10,8 @@ import {
   type PanelSizes,
 } from "../utils/workspaceLayout";
 
-export type SceneTab = "objects" | "shots";
+export const sceneTabs = ["objects", "assets", "shots", "history"] as const;
+export type SceneTab = (typeof sceneTabs)[number];
 
 type SavedLayout = {
   sizes: PanelSizes;
@@ -36,7 +37,7 @@ function readSavedLayout(saved: unknown): SavedLayout {
   let sceneTab: SceneTab = "objects";
 
   if (isRecord(saved)) {
-    if (saved.sceneTab === "shots") sceneTab = "shots";
+    sceneTab = sceneTabs.find((tab) => tab === saved.sceneTab) ?? sceneTab;
 
     for (const panel of panelIds) {
       const size = isRecord(saved.sizes) ? saved.sizes[panel] : undefined;

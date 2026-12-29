@@ -1,6 +1,8 @@
 import { useEditor } from "../store/useEditorStore";
 import { usePlayback } from "../store/usePlaybackStore";
+import { useProject } from "../store/useProjectStore";
 import { useUi } from "../store/useUiStore";
+import { safeFileName } from "./fileName";
 
 function nextFrame() {
   return new Promise<void>((done) => requestAnimationFrame(() => done()));
@@ -28,7 +30,7 @@ export async function exportImage() {
 
     const link = document.createElement("a");
     link.href = canvas.toDataURL("image/png");
-    link.download = `RiverRun-${Date.now()}.png`;
+    link.download = `${safeFileName(useProject.getState().name)}-${Date.now()}.png`;
     link.click();
     notify(`Exported PNG at ${canvas.width} × ${canvas.height}`);
   } finally {

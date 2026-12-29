@@ -6,6 +6,7 @@ import CommandButton from "../controls/CommandButton";
 import TextField from "../controls/TextField";
 import { objectIcon, objectTypeName } from "../scene/objectIcon";
 import MaterialSection from "./MaterialSection";
+import ModelSection from "./ModelSection";
 import TransformSection from "./TransformSection";
 
 /** Shows the properties of the active object. */
@@ -60,6 +61,14 @@ export default function ObjectSection() {
         )}
       </section>
       <TransformSection object={object} locked={locked} />
+      {object.asset?.source === "library" && (
+        <ModelSection
+          key={object.id}
+          object={object}
+          assetId={object.asset.id}
+          locked={locked}
+        />
+      )}
       {object.material && (
         <MaterialSection
           id={object.id}

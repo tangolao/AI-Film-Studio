@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import {
   Box3,
   Matrix4,
+  SkinnedMesh,
   Vector3,
   type Group,
   type Mesh,
@@ -49,8 +50,15 @@ function measure(node: Object3D, withChildren: boolean) {
 
     const { isMesh, geometry } = object as Mesh;
     if (isMesh) {
-      geometry.boundingBox ?? geometry.computeBoundingBox();
-      part.copy(geometry.boundingBox as Box3).applyMatrix4(object.matrixWorld);
+      if (object instanceof SkinnedMesh) {
+        // The bones decide the size, not the shape in the file.
+        if (!object.boundingBox) object.computeBoundingBox();
+        part.copy(object.boundingBox as Box3);
+      } else {
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        part.copy(geometry.boundingBox as Box3);
+      }
+      part.applyMatrix4(object.matrixWorld);
       // Two steps are less exact for rotated parts, but they are fast.
       bounds.union(part.applyMatrix4(inverse));
     }

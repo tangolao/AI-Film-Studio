@@ -47,6 +47,7 @@ export default function TextField({
       spellCheck={false}
       aria-label={label}
       aria-invalid={isInvalid || undefined}
+      data-draft={draft === null ? "none" : "editing"}
       value={draft ?? value}
       disabled={disabled}
       onFocus={(event) => event.currentTarget.select()}
@@ -54,7 +55,7 @@ export default function TextField({
       onBlur={commit}
       onKeyDown={(event) => {
         // Keep the keys away from the object tree around this field.
-        event.stopPropagation();
+        if (!event.metaKey && !event.ctrlKey) event.stopPropagation();
         if (event.key === "Enter") commit();
         if (event.key === "Escape") {
           setDraft(null);

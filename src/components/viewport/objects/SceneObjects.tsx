@@ -7,6 +7,7 @@ import { registerNode } from "../../../scene/runtime";
 import type { MotionId, ObjectId } from "../../../scene/types";
 import { usePlayback } from "../../../store/usePlaybackStore";
 import { useScene } from "../../../store/useSceneStore";
+import ModelInstance from "./ModelInstance";
 import PrimitiveMesh from "./PrimitiveMesh";
 import SkimmerModel from "./SkimmerModel";
 import SkimmerShadow from "./SkimmerShadow";
@@ -38,7 +39,7 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
   );
   if (!object) return null;
 
-  const { transform, geometry, material, asset, motion } = object;
+  const { transform, geometry, material, asset, motion, animation } = object;
   const node = (
     <group
       ref={connect}
@@ -50,7 +51,10 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
       {geometry && material && (
         <PrimitiveMesh kind={geometry} material={material} />
       )}
-      {asset?.id === "skimmer" && <SkimmerModel />}
+      {asset?.source === "builtin" && <SkimmerModel />}
+      {asset?.source === "library" && (
+        <ModelInstance assetId={asset.id} animation={animation} />
+      )}
       {object.childIds.map((childId) => (
         <SceneObjectNode key={childId} id={childId} />
       ))}
@@ -62,7 +66,7 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
 
 function Shadow({ id }: { id: ObjectId }) {
   const isSkimmer = useScene(
-    (state) => state.objects[id]?.asset?.id === "skimmer",
+    (state) => state.objects[id]?.asset?.source === "builtin",
   );
   return isSkimmer && <SkimmerShadow id={id} />;
 }

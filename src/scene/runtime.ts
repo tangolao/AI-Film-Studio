@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Object3D } from "three";
-import type { ObjectId } from "./types";
+import type { ObjectId, Vector } from "./types";
 
 /*
  * Live Three.js objects. They exist only while the viewport is open and are
@@ -42,11 +42,18 @@ export function useNode(id: ObjectId | null): Object3D | undefined {
   return useSyncExternalStore(subscribe, () => (id ? nodes.get(id) : undefined));
 }
 
+/** A camera position from a project file. */
+type SavedCamera = { position: Vector; target: Vector };
+
 type ViewportApi = {
   /** Finds the visible object at a position in the browser window. */
   pick: (clientX: number, clientY: number) => ObjectId | null;
+  /** Finds the ground below a position in the browser window. */
+  groundPoint: (clientX: number, clientY: number) => Vector | null;
   /** Moves the camera so that the objects fill the view. */
   frame: (ids: ObjectId[]) => void;
+  /** The perspective camera, which is saved with the project. */
+  getCamera: () => SavedCamera;
   /** The point that the camera looks at. */
   getTarget: () => [number, number, number];
 };
@@ -56,4 +63,6 @@ export const viewportRuntime: {
   api: ViewportApi | null;
   /** True after a press on the transform gizmo, so it is not a selection. */
   gizmoPressed: boolean;
-} = { api: null, gizmoPressed: false };
+  /** Where the camera starts after a project opens. */
+  savedCamera: SavedCamera | null;
+} = { api: null, gizmoPressed: false, savedCamera: null };

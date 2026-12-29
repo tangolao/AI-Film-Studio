@@ -1,3 +1,4 @@
+import type { AssetRecord } from "../assets/types";
 import type {
   ObjectId,
   PrimitiveKind,
@@ -48,6 +49,7 @@ function createObject(
     asset: null,
     material: null,
     motion: null,
+    animation: null,
     transform: defaultTransform,
     visible: true,
     locked: false,
@@ -67,8 +69,28 @@ export function createPrimitive(kind: PrimitiveKind): SceneObject {
   });
 }
 
+/** Places a library asset in the scene. The model file is not copied. */
+export function createModelObject({ id, name, model }: AssetRecord): SceneObject {
+  return createObject({
+    name,
+    type: "model",
+    asset: { source: "library", id },
+    animation: model.clips[0]
+      ? { clip: model.clips[0].name, speed: 1, loop: true }
+      : null,
+  });
+}
+
 export function createGroup(): SceneObject {
   return createObject({ name: "Group", type: "group" });
+}
+
+export function createEmptyScene(): SceneData {
+  return {
+    objects: {},
+    rootIds: [],
+    environment: { preset: "empty", sunlight: 3, altitude: 1.1 },
+  };
 }
 
 /** The River Run demonstration scene. */
@@ -82,7 +104,6 @@ export function createRiverRunScene(): SceneData {
   });
 
   return {
-    version: 1,
     objects: { [skimmer.id]: skimmer },
     rootIds: [skimmer.id],
     environment: { preset: "river", sunlight: 3, altitude: 1.1 },
