@@ -3,6 +3,7 @@ import {
   loadThumbnail,
   type PackedAsset,
 } from "../assets/library";
+import { hasFile } from "../assets/types";
 import { loadCheckedFile } from "../assets/modelCache";
 import { replaceAssetIds } from "../assets/references";
 import { storageMessage } from "../storage/database";
@@ -44,8 +45,8 @@ export async function exportProject() {
   const count = project.assets.length;
   if (count > 0) {
     const answer = await useUi.getState().ask({
-      title: "JSON does not contain 3D models",
-      text: `This project uses ${count} imported ${count === 1 ? "model" : "models"}. A JSON file only describes them, so they are missing on another computer. A project package contains the files.`,
+      title: "JSON does not contain models and textures",
+      text: `This project uses ${count} imported ${count === 1 ? "file" : "files"}. A JSON file only describes them, so they are missing on another computer. A project package contains the files.`,
       actions: [
         { id: "json", label: "Export JSON anyway" },
         { id: "package", label: "Export package", isPrimary: true },
@@ -67,7 +68,7 @@ export async function exportPackage() {
   notify("Making the project package");
   try {
     const assets: PackedAsset[] = [];
-    for (const asset of project.assets) {
+    for (const asset of project.assets.filter(hasFile)) {
       assets.push({
         asset,
         bundle: await loadCheckedFile(asset.fileHash).catch(() => null),
@@ -80,7 +81,7 @@ export async function exportPackage() {
     if (missing.length > 0) {
       const names = missing.map(({ asset }) => asset.name).join(", ");
       const answer = await ask({
-        title: "Some model files are missing",
+        title: "Some files are missing",
         text: `The package cannot contain ${names}. Find the files in the asset library first to make a complete package.`,
         actions: [{ id: "export", label: "Export without them" }],
       });

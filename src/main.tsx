@@ -7,6 +7,7 @@ import "./styles/controls.css";
 import "./styles/panels.css";
 import "./styles/overlays.css";
 import "./styles/assets.css";
+import "./styles/materials.css";
 
 import App from "./App.tsx";
 import { createIndexedDbAssetStorage } from "./assets/indexedDbAssetStorage";

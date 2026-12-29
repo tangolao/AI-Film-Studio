@@ -98,6 +98,8 @@ export const fileMenu: MenuEntry[] = [
   "separator",
   "assets.import",
   "assets.starter",
+  "assets.starterMaterials",
+  "assets.newMaterial",
   "separator",
   "file.exportImage",
 ];

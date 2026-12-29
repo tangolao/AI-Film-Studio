@@ -9,20 +9,32 @@ import {
   bundleSize,
   groupFiles,
   hashBundle,
+  isImagePath,
   type ImportFile,
 } from "./bundle";
 import { ModelFileError } from "./gltfFile";
+import { ImageFileError, MAX_TEXTURE_FILE, readImageHeader } from "./imageFile";
 import { setModelSource } from "./modelCache";
 import { disposeModel, loadModel } from "./modelLoader";
 import { assetIdsInScene } from "./references";
 import { AssetInUseError, type AssetStorage } from "./storage";
-import { renderThumbnail } from "./thumbnail";
-import type {
-  AssetBundle,
-  AssetId,
-  AssetRecord,
-  AssetSource,
-  ModelInfo,
+import {
+  renderImageThumbnail,
+  renderMaterialThumbnail,
+  renderThumbnail,
+} from "./thumbnail";
+import {
+  hasFile,
+  type AssetBase,
+  type AssetBundle,
+  type AssetId,
+  type AssetRecord,
+  type AssetSource,
+  type FileAsset,
+  type MaterialAsset,
+  type ModelAsset,
+  type ModelInfo,
+  type TextureAsset,
 } from "./types";
 
 /*
@@ -50,13 +62,14 @@ export async function refreshLibrary() {
       ([hash, problem]) => problem === "damaged" && stored.has(hash),
     ),
   );
-  const described = [...list, ...useProject.getState().assets];
+  const described = [...list, ...useProject.getState().assets].filter(hasFile);
   for (const { fileHash } of described) {
     if (!stored.has(fileHash)) problems[fileHash] = "missing";
   }
 
   const sizes = new Map(
     list
+      .filter(hasFile)
       .filter(({ fileHash }) => stored.has(fileHash))
       .map(({ fileHash, size }) => [fileHash, size]),
   );
@@ -106,6 +119,8 @@ function keepStorage() {
 
 /* Import */
 
+type OnStage = (stage: string, progress: number) => void;
+
 type ReadModel = {
   bundle: AssetBundle;
   hash: string;
@@ -117,7 +132,7 @@ type ReadModel = {
 /** Checks a model by loading it completely. Nothing is stored yet. */
 export async function readModel(
   bundle: AssetBundle,
-  onStage: (stage: string, progress: number) => void = () => {},
+  onStage: OnStage = () => {},
 ): Promise<ReadModel> {
   const main = bundle.files.find((file) => file.path === bundle.main);
   if (main && main.data.size > MAX_MODEL_SIZE) {
@@ -155,7 +170,7 @@ function baseName(path: string) {
 
 function nameFromFile(path: string) {
   const name = baseName(path)
-    .replace(/\.(glb|gltf)$/i, "")
+    .replace(/\.[a-z0-9]{1,5}$/i, "")
     .replace(/[_-]+/g, " ")
     .trim();
   return (name || "Model").slice(0, 200);
@@ -163,31 +178,93 @@ function nameFromFile(path: string) {
 
 export type AssetDetails = Pick<
   AssetRecord,
-  "name" | "category" | "tags" | "description"
-> & { source: AssetSource };
+  "name" | "tags" | "description" | "source"
+>;
+/** Details that only some assets have. */
+export type ModelDetails = AssetDetails & Pick<ModelAsset, "category">;
+export type MaterialDetails = AssetDetails &
+  Pick<MaterialAsset, "group" | "style">;
 
-function createRecord(model: ReadModel, details: Partial<AssetDetails>) {
+function createBase(): AssetBase {
   const now = new Date().toISOString();
-  const { main } = model.bundle;
-  const record: AssetRecord = {
+  return {
     id: createId(),
-    type: "model",
-    name: nameFromFile(main),
-    category: "uncategorized",
+    name: "",
     tags: [],
     description: "",
-    fileName: baseName(main).slice(0, 300),
-    format: /\.gltf$/i.test(main) ? "gltf" : "glb",
-    size: bundleSize(model.bundle),
-    fileHash: model.hash,
-    hasThumbnail: model.thumbnail !== null,
+    hasThumbnail: false,
     createdAt: now,
     modifiedAt: now,
-    source: { origin: "import", ...model.source },
-    model: model.info,
-    ...details,
+    source: { origin: "import", author: "", license: "", url: "" },
   };
-  return record;
+}
+
+function modelFile({ bundle, hash, info }: ReadModel) {
+  return {
+    fileName: baseName(bundle.main).slice(0, 300),
+    format: /\.gltf$/i.test(bundle.main) ? ("gltf" as const) : ("glb" as const),
+    size: bundleSize(bundle),
+    fileHash: hash,
+    model: info,
+  };
+}
+
+/** A file that was checked and can be saved. */
+type CheckedFile = {
+  bundle: AssetBundle;
+  thumbnail: Blob | null;
+  asset: FileAsset;
+};
+
+async function checkModel(
+  bundle: AssetBundle,
+  details: Partial<ModelDetails>,
+  onStage?: OnStage,
+): Promise<CheckedFile> {
+  const model = await readModel(bundle, onStage);
+  const base = createBase();
+  const asset: ModelAsset = {
+    ...base,
+    type: "model",
+    name: nameFromFile(bundle.main),
+    category: "uncategorized",
+    source: { ...base.source, ...model.source },
+    ...details,
+    hasThumbnail: model.thumbnail !== null,
+    ...modelFile(model),
+  };
+  return { bundle: model.bundle, thumbnail: model.thumbnail, asset };
+}
+
+async function checkTexture(
+  file: ImportFile,
+  details: Partial<AssetDetails>,
+  onStage?: OnStage,
+): Promise<CheckedFile> {
+  if (file.data.size > MAX_TEXTURE_FILE) {
+    throw new ImageFileError("The image file is larger than 60 MB.");
+  }
+  onStage?.("Checking the image", 0.3);
+  // The size is in the first bytes, so a huge image is never unpacked.
+  const { format, width, height } = readImageHeader(
+    await file.data.arrayBuffer(),
+  );
+  const data = new Blob([file.data], { type: `image/${format}` });
+  const thumbnail = await renderImageThumbnail(data);
+  const bundle = { main: file.path, files: [{ path: file.path, data }] };
+  const asset: TextureAsset = {
+    ...createBase(),
+    type: "texture",
+    name: nameFromFile(file.path),
+    ...details,
+    hasThumbnail: thumbnail !== null,
+    fileName: baseName(file.path).slice(0, 300),
+    format,
+    size: data.size,
+    fileHash: await hashBundle(bundle),
+    texture: { width, height },
+  };
+  return { bundle, thumbnail, asset };
 }
 
 async function saveAsset(
@@ -205,7 +282,9 @@ async function saveAsset(
   useAssets.setState(({ records }) => ({
     records: { ...records, [asset.id]: asset },
   }));
-  if (bundle) useAssets.getState().setProblem(asset.fileHash, null);
+  if (bundle && hasFile(asset)) {
+    useAssets.getState().setProblem(asset.fileHash, null);
+  }
 }
 
 let nextJobId = 1;
@@ -239,38 +318,35 @@ export function dismissJob(id: number) {
 }
 
 export type ImportResult = {
-  added: AssetRecord[];
+  added: FileAsset[];
   /** Assets that were already in the library. */
-  existing: AssetRecord[];
+  existing: FileAsset[];
   failed: number;
 };
 
-/** Imports models one after another. One bad file does not stop the others. */
-export async function importBundles(
-  bundles: { bundle: AssetBundle; details?: Partial<AssetDetails> }[],
+/** Imports files one after another. One bad file does not stop the others. */
+async function importAll(
+  items: { name: string; check: (onStage: OnStage) => Promise<CheckedFile> }[],
 ): Promise<ImportResult> {
   const result: ImportResult = { added: [], existing: [], failed: 0 };
-  const jobs = bundles.map(({ bundle }) => startJob(baseName(bundle.main)));
+  const jobs = items.map(({ name }) => startJob(baseName(name)));
 
-  for (const [index, { bundle, details = {} }] of bundles.entries()) {
+  for (const [index, { check }] of items.entries()) {
     const job = jobs[index];
     try {
-      const model = await readModel(bundle, (stage, progress) =>
+      const { asset, bundle, thumbnail } = await check((stage, progress) =>
         job.update({ stage, progress }),
       );
-      const same = Object.values(useAssets.getState().records).find(
-        (asset) => asset.fileHash === model.hash,
-      );
+      const same = findByFile(asset);
       if (same) {
         // This also brings back a file that was missing or damaged.
         if (useAssets.getState().problems[same.fileHash]) {
-          await saveAsset(same, model.bundle, model.thumbnail);
+          await saveAsset(same, bundle, thumbnail);
         }
         result.existing.push(same);
       } else {
         job.update({ stage: "Saving", progress: 0.9 });
-        const asset = createRecord(model, details);
-        await saveAsset(asset, model.bundle, model.thumbnail);
+        await saveAsset(asset, bundle, thumbnail);
         result.added.push(asset);
       }
       job.remove();
@@ -284,29 +360,83 @@ export async function importBundles(
   return result;
 }
 
-export function importFiles(files: ImportFile[]): Promise<ImportResult> {
-  return importBundles(groupFiles(files).map((bundle) => ({ bundle })));
+/** Finds an asset in the library that has the same file. */
+function findByFile({ fileHash, type }: FileAsset) {
+  return Object.values(useAssets.getState().records)
+    .filter(hasFile)
+    .find((asset) => asset.fileHash === fileHash && asset.type === type);
+}
+
+export function importBundles(
+  bundles: { bundle: AssetBundle; details?: Partial<ModelDetails> }[],
+): Promise<ImportResult> {
+  return importAll(
+    bundles.map(({ bundle, details = {} }) => ({
+      name: bundle.main,
+      check: (onStage) => checkModel(bundle, details, onStage),
+    })),
+  );
+}
+
+export function importTextures(
+  textures: { file: ImportFile; details?: Partial<AssetDetails> }[],
+): Promise<ImportResult> {
+  return importAll(
+    textures.map(({ file, details = {} }) => ({
+      name: file.path,
+      check: (onStage) => checkTexture(file, details, onStage),
+    })),
+  );
+}
+
+/** Imports models and images. Images next to a GLTF file belong to the model. */
+export async function importFiles(files: ImportFile[]): Promise<ImportResult> {
+  const hasGltf = files.some(({ path }) => /\.gltf$/i.test(path));
+  const images = hasGltf ? [] : files.filter(({ path }) => isImagePath(path));
+  const models = await importBundles(
+    groupFiles(files).map((bundle) => ({ bundle })),
+  );
+  if (images.length === 0) return models;
+  const textures = await importTextures(images.map((file) => ({ file })));
+  return {
+    added: [...models.added, ...textures.added],
+    existing: [...models.existing, ...textures.existing],
+    failed: models.failed + textures.failed,
+  };
+}
+
+/** Saves a look as a reusable material. */
+export async function createMaterialAsset(
+  details: Partial<MaterialDetails> & Pick<MaterialAsset, "name" | "style">,
+): Promise<MaterialAsset> {
+  const thumbnail = await renderMaterialThumbnail(details.style);
+  const asset: MaterialAsset = {
+    ...createBase(),
+    type: "material",
+    group: "custom",
+    ...details,
+    hasThumbnail: thumbnail !== null,
+  };
+  await saveAsset(asset, undefined, thumbnail);
+  return asset;
 }
 
 /* Changes */
 
 export async function updateAsset(
   id: AssetId,
-  patch: Partial<AssetDetails>,
-  thumbnail?: Blob,
+  patch: Partial<ModelDetails & MaterialDetails>,
+  thumbnail?: Blob | null,
 ) {
   const asset = useAssets.getState().records[id];
   if (!asset) return;
-  await saveAsset(
-    {
-      ...asset,
-      ...patch,
-      hasThumbnail: asset.hasThumbnail || thumbnail !== undefined,
-      modifiedAt: new Date().toISOString(),
-    },
-    undefined,
-    thumbnail,
-  );
+  const changed = {
+    ...asset,
+    ...patch,
+    hasThumbnail: asset.hasThumbnail || !!thumbnail,
+    modifiedAt: new Date().toISOString(),
+  } as AssetRecord;
+  await saveAsset(changed, undefined, thumbnail);
 }
 
 /** Makes a second entry with its own details. Both use the same files. */
@@ -364,32 +494,38 @@ export async function relinkAsset(
   allowDifferent = false,
 ): Promise<RelinkResult> {
   const asset = findAsset(id);
-  const [bundle] = groupFiles(files);
-  if (!asset) throw new Error("The asset is not known any more.");
-  if (!bundle) throw new Error("Choose a GLB or GLTF file.");
-
-  const model = await readModel(bundle);
-  const isSame = model.hash === asset.fileHash;
+  if (!asset || !hasFile(asset)) {
+    throw new Error("The asset is not known any more.");
+  }
+  const found = await checkReplacement(asset, files);
+  const isSame = found.asset.fileHash === asset.fileHash;
   if (!isSame && !allowDifferent) return "different";
 
+  const { name, tags, description, source, createdAt } = asset;
   await saveAsset(
     isSame
-      ? { ...asset, hasThumbnail: model.thumbnail !== null }
+      ? { ...asset, hasThumbnail: found.thumbnail !== null }
       : {
-          ...asset,
-          fileName: baseName(model.bundle.main).slice(0, 300),
-          format: /\.gltf$/i.test(model.bundle.main) ? "gltf" : "glb",
-          size: bundleSize(model.bundle),
-          fileHash: model.hash,
-          hasThumbnail: model.thumbnail !== null,
-          modifiedAt: new Date().toISOString(),
-          model: model.info,
+          ...found.asset,
+          ...(asset.type === "model" && { category: asset.category }),
+          ...{ id, name, tags, description, source, createdAt },
         },
-    model.bundle,
-    model.thumbnail,
+    found.bundle,
+    found.thumbnail,
   );
   await refreshLibrary();
   return isSame ? "restored" : "replaced";
+}
+
+function checkReplacement({ type }: FileAsset, files: ImportFile[]) {
+  if (type === "texture") {
+    const file = files.find(({ path }) => isImagePath(path));
+    if (!file) throw new Error("Choose a PNG, JPEG, or WebP image.");
+    return checkTexture(file, {});
+  }
+  const [bundle] = groupFiles(files);
+  if (!bundle) throw new Error("Choose a GLB or GLTF file.");
+  return checkModel(bundle, {});
 }
 
 /* Projects and packages */
@@ -400,7 +536,7 @@ export function describeAssets(scene: unknown): AssetRecord[] {
 }
 
 export type PackedAsset = {
-  asset: AssetRecord;
+  asset: FileAsset;
   bundle: AssetBundle | null;
   thumbnail: Blob | null;
 };
@@ -417,11 +553,10 @@ export async function addPackedAssets(
     const { records, problems } = useAssets.getState();
     const withSameId = records[asset.id];
     const same =
-      withSameId?.fileHash === asset.fileHash
+      withSameId?.type === asset.type &&
+      withSameId.fileHash === asset.fileHash
         ? withSameId
-        : Object.values(records).find(
-            (item) => item.fileHash === asset.fileHash,
-          );
+        : findByFile(asset);
 
     if (same) {
       if (same.id !== asset.id) newIds.set(asset.id, same.id);

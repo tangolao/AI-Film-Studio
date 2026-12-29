@@ -1,15 +1,17 @@
+import { useCallback } from "react";
 import {
   BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
-  DoubleSide,
-  FrontSide,
   PlaneGeometry,
   SphereGeometry,
   TorusGeometry,
   type BufferGeometry,
+  type Mesh,
 } from "three";
-import type { Material, PrimitiveKind } from "../../../scene/types";
+import { bindMaterials } from "../../../materials/binder";
+import { primitiveMaterial } from "../../../materials/primitives";
+import type { ObjectId, PrimitiveKind } from "../../../scene/types";
 
 // All objects of the same kind share one geometry to save memory.
 const geometries: Record<PrimitiveKind, BufferGeometry> = {
@@ -22,17 +24,19 @@ const geometries: Record<PrimitiveKind, BufferGeometry> = {
   torus: new TorusGeometry(0.5, 0.18, 20, 48).rotateX(Math.PI / 2),
 };
 
-type Props = { kind: PrimitiveKind; material: Material };
+type Props = { id: ObjectId; kind: PrimitiveKind };
 
-export default function PrimitiveMesh({ kind, material }: Props) {
+export default function PrimitiveMesh({ id, kind }: Props) {
+  const connect = useCallback(
+    (mesh: Mesh | null) => (mesh ? bindMaterials(id, mesh, true) : undefined),
+    [id],
+  );
   return (
-    <mesh geometry={geometries[kind]} dispose={null}>
-      <meshStandardMaterial
-        color={material.color}
-        roughness={material.roughness}
-        metalness={material.metalness}
-        side={kind === "plane" ? DoubleSide : FrontSide}
-      />
-    </mesh>
+    <mesh
+      ref={connect}
+      geometry={geometries[kind]}
+      material={primitiveMaterial(kind)}
+      dispose={null}
+    />
   );
 }

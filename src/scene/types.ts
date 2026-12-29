@@ -4,6 +4,12 @@
  * in runtime.ts and are created again from this data.
  */
 
+import type {
+  MaterialId,
+  ObjectMaterials,
+  SceneMaterial,
+} from "../materials/types";
+
 export type ObjectId = string;
 export type Vector = [number, number, number];
 
@@ -15,12 +21,6 @@ export type Transform = {
 };
 
 export type TransformKey = keyof Transform;
-
-export type Material = {
-  color: string;
-  roughness: number;
-  metalness: number;
-};
 
 export const primitiveKinds = [
   "cube",
@@ -62,8 +62,8 @@ export type SceneObject = {
   geometry: PrimitiveKind | null;
   /** The source of a model. */
   asset: AssetReference | null;
-  /** Models bring their own materials, so this is only set for primitives. */
-  material: Material | null;
+  /** Changed materials. Other parts show their original material. */
+  materials: ObjectMaterials;
   motion: MotionId | null;
   animation: ClipSettings | null;
   transform: Transform;
@@ -87,6 +87,7 @@ export type EnvironmentSettings = {
 /** The project file around the scene has the schema version. */
 export type SceneData = {
   objects: Record<ObjectId, SceneObject>;
+  materials: Record<MaterialId, SceneMaterial>;
   rootIds: ObjectId[];
   environment: EnvironmentSettings;
 };

@@ -10,6 +10,18 @@ export const MERGE_TIME = 1000;
 
 export const emptyHistory: HistoryState = { entries: [], position: 0 };
 
+function isSameList<T>(a: Record<string, T>, b: Record<string, T>) {
+  if (a === b) return true;
+  const ids = Object.keys(a);
+  return (
+    ids.length === Object.keys(b).length &&
+    ids.every(
+      (id) =>
+        a[id] === b[id] || JSON.stringify(a[id]) === JSON.stringify(b[id]),
+    )
+  );
+}
+
 /** Compares two scenes. Unchanged objects are the same object in memory. */
 export function isSameScene(a: SceneData, b: SceneData): boolean {
   if (a === b) return true;
@@ -17,13 +29,7 @@ export function isSameScene(a: SceneData, b: SceneData): boolean {
   if (JSON.stringify(a.environment) !== JSON.stringify(b.environment)) {
     return false;
   }
-  const ids = Object.keys(a.objects);
-  if (ids.length !== Object.keys(b.objects).length) return false;
-  return ids.every(
-    (id) =>
-      a.objects[id] === b.objects[id] ||
-      JSON.stringify(a.objects[id]) === JSON.stringify(b.objects[id]),
-  );
+  return isSameList(a.objects, b.objects) && isSameList(a.materials, b.materials);
 }
 
 /** Removes the oldest entries when there are too many. */

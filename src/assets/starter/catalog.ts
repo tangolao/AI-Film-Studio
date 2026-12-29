@@ -10,6 +10,9 @@ export const starterAuthor = "AI Film Studio";
 export const starterLicense =
   "Original work of this project, made by its own code (tools/starter)";
 
+export const starterTextureLicense =
+  "Original work of this project, calculated by its own code (tools/buildStarterTextures.ts)";
+
 type StarterAsset = {
   file: string;
   name: string;
@@ -20,20 +23,20 @@ type StarterAsset = {
 
 export const starterAssets: StarterAsset[] = [
   {
-    file: "cat.glb",
-    name: "Cat",
+    file: "cat-parts.glb",
+    name: "Cat with color parts",
     category: "animals",
     tags: ["cat", "animated"],
     description:
-      "A simple cartoon cat with bones, face shapes, and clips to stand, walk, and talk.",
+      "A simple cartoon cat with bones, face shapes, and three clips. Fur, stripes, eyes, and nose have their own materials.",
   },
   {
-    file: "person.glb",
-    name: "Person",
+    file: "person-parts.glb",
+    name: "Person with color parts",
     category: "characters",
     tags: ["human", "animated"],
     description:
-      "A simple cartoon person with bones, face shapes, and clips to stand, walk, wave, and talk.",
+      "A simple cartoon person with bones, face shapes, and four clips. Skin, hair, shirt, trousers, shoes, and eyes have their own materials.",
   },
   {
     file: "chair.glb",

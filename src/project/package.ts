@@ -8,9 +8,10 @@ import {
 } from "three/examples/jsm/libs/fflate.module.js";
 import { hashBundle } from "../assets/bundle";
 import { readModelFile } from "../assets/gltfFile";
+import { readImageHeader } from "../assets/imageFile";
 import type { PackedAsset } from "../assets/library";
 import { isHash } from "../assets/schema";
-import type { AssetBundle } from "../assets/types";
+import { hasFile, type AssetBundle, type FileAsset } from "../assets/types";
 import {
   date,
   flag,
@@ -255,6 +256,7 @@ function readManifest(content: Uint8Array | undefined): Manifest {
 async function readBundle(
   { name, main, files, fileHash }: Manifest["assets"][number],
   content: Unzipped,
+  type: FileAsset["type"],
 ): Promise<AssetBundle> {
   const damaged = () => new PackageError(`The files of ${name} are damaged.`);
   const bundle: AssetBundle = {
@@ -271,14 +273,16 @@ async function readBundle(
   }
   const mainFile = bundle.files.find((file) => file.path === main);
   if (!mainFile) throw damaged();
-  readModelFile(await mainFile.data.arrayBuffer());
+  const data = await mainFile.data.arrayBuffer();
+  if (type === "texture") readImageHeader(data);
+  else readModelFile(data);
   return bundle;
 }
 
 export type PackageContent = {
   project: Project;
   assets: PackedAsset[];
-  /** Names of models that are not in the package. */
+  /** Names of files that are not in the package. */
   missing: string[];
 };
 
@@ -297,7 +301,7 @@ export async function readPackage(data: Uint8Array): Promise<PackageContent> {
   const { project } = result;
   const assets: PackedAsset[] = [];
   const missing: string[] = [];
-  for (const asset of project.assets) {
+  for (const asset of project.assets.filter(hasFile)) {
     const packed = manifest.assets.find((item) => item.id === asset.id);
     if (!packed || packed.missing || packed.fileHash !== asset.fileHash) {
       missing.push(asset.name);
@@ -309,7 +313,7 @@ export async function readPackage(data: Uint8Array): Promise<PackageContent> {
       : undefined;
     assets.push({
       asset,
-      bundle: await readBundle(packed, content),
+      bundle: await readBundle(packed, content, asset.type),
       thumbnail: image ? new Blob([image], { type: "image/webp" }) : null,
     });
   }

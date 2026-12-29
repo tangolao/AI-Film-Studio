@@ -10,7 +10,7 @@ import type { Shot } from "../types/studio";
  */
 
 export const PROJECT_FORMAT = "ai-film-studio-project";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export type CameraSettings = {
   view: View;

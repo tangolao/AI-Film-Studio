@@ -1,5 +1,5 @@
 import { facialTargets, modelSize } from "../../assets/analyzeModel";
-import type { AssetRecord } from "../../assets/types";
+import type { ModelAsset } from "../../assets/types";
 import { formatFullDate } from "../../utils/formatDate";
 import {
   formatLength,
@@ -16,7 +16,7 @@ function names(list: string[]) {
 }
 
 /** What the studio found in the model file. */
-export default function AssetFacts({ asset }: { asset: AssetRecord }) {
+export default function AssetFacts({ asset }: { asset: ModelAsset }) {
   const { model, format, size, fileName, createdAt, modifiedAt } = asset;
   const { x, y, z } = modelSize(model);
   const { materials, textures, clips, skeletons, missingFiles } = model;
@@ -72,6 +72,10 @@ export default function AssetFacts({ asset }: { asset: AssetRecord }) {
     ["Changed", formatFullDate(modifiedAt)],
   );
 
+  return <FactList facts={facts} />;
+}
+
+export function FactList({ facts }: { facts: [string, string][] }) {
   return (
     <dl className="asset-facts">
       {facts.map(([label, value]) => (

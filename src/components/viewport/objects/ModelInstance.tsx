@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { AnimationMixer, LoopOnce, LoopRepeat } from "three";
@@ -9,8 +9,9 @@ import {
 } from "../../../assets/instance";
 import { acquireModel, releaseModel } from "../../../assets/modelCache";
 import { AssetFileError } from "../../../assets/storage";
-import type { AssetRecord } from "../../../assets/types";
-import type { ClipSettings } from "../../../scene/types";
+import type { ModelAsset } from "../../../assets/types";
+import { bindMaterials } from "../../../materials/binder";
+import type { ClipSettings, ObjectId } from "../../../scene/types";
 import {
   useAsset,
   useAssets,
@@ -19,7 +20,7 @@ import {
 import { usePlayback } from "../../../store/usePlaybackStore";
 
 /** Shows where a model belongs while it loads or when its file is missing. */
-function Placeholder({ asset }: { asset?: AssetRecord }) {
+function Placeholder({ asset }: { asset?: ModelAsset }) {
   const problem = useFileProblem(asset);
   const { min, max } = asset?.model.bounds ?? {
     min: [-0.5, 0, -0.5],
@@ -40,7 +41,7 @@ function Placeholder({ asset }: { asset?: AssetRecord }) {
 }
 
 /** Loads a copy of a model for one scene object. */
-function useModelCopy(asset?: AssetRecord): ModelCopy | null {
+function useModelCopy(asset?: ModelAsset): ModelCopy | null {
   const hash = asset?.fileHash;
   const problem = useFileProblem(asset);
   const [copy, setCopy] = useState<ModelCopy | null>(null);
@@ -115,7 +116,11 @@ function ClipPlayer({
   return null;
 }
 
-type Props = { assetId: string; animation: ClipSettings | null };
+type Props = {
+  objectId: ObjectId;
+  assetId: string;
+  animation: ClipSettings | null;
+};
 
 /** Keeps the studio open when one model cannot be drawn. */
 class ModelBoundary extends Component<{
@@ -134,26 +139,38 @@ class ModelBoundary extends Component<{
 }
 
 /** Draws an imported model from the library. */
-export default function ModelInstance({ assetId, animation }: Props) {
-  const asset = useAsset(assetId);
+export default function ModelInstance({
+  objectId,
+  assetId,
+  animation,
+}: Props) {
+  const found = useAsset(assetId);
+  const asset = found?.type === "model" ? found : undefined;
   return (
     <ModelBoundary
       key={asset?.fileHash}
       fallback={<Placeholder asset={asset} />}
     >
-      <Model asset={asset} animation={animation} />
+      <Model objectId={objectId} asset={asset} animation={animation} />
     </ModelBoundary>
   );
 }
 
 function Model({
+  objectId,
   asset,
   animation,
 }: {
-  asset?: AssetRecord;
+  objectId: ObjectId;
+  asset?: ModelAsset;
   animation: ClipSettings | null;
 }) {
   const copy = useModelCopy(asset);
+
+  useLayoutEffect(
+    () => (copy ? bindMaterials(objectId, copy.scene, false) : undefined),
+    [copy, objectId],
+  );
 
   if (!copy) return <Placeholder asset={asset} />;
   return (

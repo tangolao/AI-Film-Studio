@@ -29,7 +29,7 @@ function readCamera(): CameraSettings {
 /** Collects the open project from the stores. */
 export function readLiveProject(): Project {
   const { id, name, createdAt, modifiedAt, metadata } = useProject.getState();
-  const { objects, rootIds, environment } = useScene.getState();
+  const { objects, materials, rootIds, environment } = useScene.getState();
   const { shots, playbackSpeed } = useTimeline.getState();
   return {
     format: PROJECT_FORMAT,
@@ -38,8 +38,8 @@ export function readLiveProject(): Project {
     name,
     createdAt,
     modifiedAt,
-    scene: { objects, rootIds, environment },
-    assets: describeAssets({ objects }),
+    scene: { objects, materials, rootIds, environment },
+    assets: describeAssets({ objects, materials }),
     camera: readCamera(),
     timeline: { shots, playbackSpeed },
     metadata,

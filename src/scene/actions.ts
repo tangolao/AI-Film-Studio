@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import type { AssetRecord, ModelInfo } from "../assets/types";
+import type { ModelAsset, ModelInfo } from "../assets/types";
 import { edit } from "../history/history";
 import { activeIdOf, useEditor } from "../store/useEditorStore";
 import { useLayout } from "../store/useLayoutStore";
@@ -32,7 +32,6 @@ import { select, selectedIds } from "./selection";
 import type {
   ClipSettings,
   EnvironmentSettings,
-  Material,
   ObjectId,
   PrimitiveKind,
   SceneData,
@@ -148,7 +147,7 @@ export function addGroup() {
  * Puts a library asset on the ground, at a given place or at a free one. The
  * size of the model is not changed.
  */
-export function addAsset(asset: AssetRecord, place?: Vector) {
+export function addAsset(asset: ModelAsset, place?: Vector) {
   const object = createModelObject(asset);
   const { min, max } = asset.model.bounds;
   const width = Math.max(max[0] - min[0], max[2] - min[2]);
@@ -444,18 +443,6 @@ export function resetTransforms(key?: TransformKey) {
       ]),
     ),
     `Reset ${key ?? "transform"} of ${describe(ids)}`,
-  );
-}
-
-export function setMaterial(id: ObjectId, patch: Partial<Material>) {
-  const scene = useScene.getState();
-  const material = scene.objects[id]?.material;
-  if (!material || isLocked(scene, id)) return;
-  const keys = Object.keys(patch).join(" and ");
-  edit(
-    `Change ${keys} of ${describe([id])}`,
-    patchObject(scene, id, { material: { ...material, ...patch } }),
-    { mergeKey: `${id}.${keys}` },
   );
 }
 

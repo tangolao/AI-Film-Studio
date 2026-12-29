@@ -1,8 +1,10 @@
-import { BufferAttribute, BufferGeometry, Color, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Vector3 } from "three";
 
 /*
- * Builds one smooth mesh from simple round parts. The parts melt together like
- * clay. Each part belongs to a bone, so the mesh bends smoothly at the joints.
+ * Builds one smooth surface from simple round parts. The parts melt together
+ * like clay. Each part belongs to a bone, so the surface bends smoothly at the
+ * joints. The surface is then cut into one mesh for each color, so every color
+ * can get its own material.
  */
 
 type Point = [number, number, number];
@@ -44,11 +46,27 @@ function smoothMin(a: number, b: number, blend: number) {
   return Math.min(a, b) - (h * h * blend) / 4;
 }
 
+/** The main direction of a triangle: 0 is the side, 1 the top, 2 the front. */
+function facing(normals: number[][]) {
+  const sums = [0, 1, 2].map((axis) =>
+    Math.abs(normals.reduce((sum, normal) => sum + normal[axis], 0)),
+  );
+  return sums.indexOf(Math.max(...sums));
+}
+
+/** Places a texture straight onto the surface from one direction. */
+function project([x, y, z]: Point, direction: number, size: number) {
+  const [u, v] = direction === 0 ? [z, -y] : direction === 1 ? [x, z] : [x, -y];
+  return [u / size, v / size];
+}
+
 export function buildBlob(
   parts: Part[],
   bones: string[],
   cell: number,
   softness: number,
+  /** How many meters one texture covers. */
+  textureSize: number,
 ) {
   const field = (point: Point) =>
     parts.reduce(
@@ -146,17 +164,13 @@ export function buildBlob(
           );
       }
 
-  const positions = new Float32Array(points.length * 3);
-  const normals = new Float32Array(points.length * 3);
-  const colors = new Uint8Array(points.length * 4);
-  const joints = new Uint16Array(points.length * 4);
-  const weights = new Float32Array(points.length * 4);
   const step = cell * 0.5;
+  const colors = [...new Set(parts.map((part) => part.color))];
 
-  points.forEach((start, vertex) => {
+  /** Moves a point onto the surface and finds everything the mesh needs. */
+  function createVertex(start: Point) {
     let point = start;
     const normal = new Vector3();
-    // Move the vertex exactly onto the surface.
     for (let round = 0; round < 3; round += 1) {
       const [x, y, z] = point;
       normal.set(
@@ -165,53 +179,130 @@ export function buildBlob(
         field([x, y, z + step]) - field([x, y, z - step]),
       );
       normal.normalize();
-      const distance = field(point);
-      if (round < 2)
-        point = [
-          x - normal.x * distance * 0.8,
-          y - normal.y * distance * 0.8,
-          z - normal.z * distance * 0.8,
-        ];
+      if (round === 2) break;
+      const distance = field(point) * 0.8;
+      point = [
+        x - normal.x * distance,
+        y - normal.y * distance,
+        z - normal.z * distance,
+      ];
     }
-    positions.set(point, vertex * 3);
-    normals.set(normal.toArray(), vertex * 3);
 
     const distances = parts.map((part) => distanceTo(part, point));
     const nearest = Math.min(...distances);
-    const color = new Color(0, 0, 0);
-    let colorTotal = 0;
     const byBone = new Map<string, number>();
+    const byColor = colors.map(() => Infinity);
     distances.forEach((distance, item) => {
-      const { color: name, bone } = parts[item];
-      const shade = Math.exp(-(distance - nearest) / (cell * 0.3));
-      const partColor = new Color(name);
-      color.r += partColor.r * shade;
-      color.g += partColor.g * shade;
-      color.b += partColor.b * shade;
-      colorTotal += shade;
+      const { color, bone } = parts[item];
       const pull = Math.exp(-(distance - nearest) / (softness * 0.55));
       byBone.set(bone, (byBone.get(bone) ?? 0) + pull);
+      const index = colors.indexOf(color);
+      byColor[index] = Math.min(byColor[index], distance);
     });
-    color.multiplyScalar(1 / colorTotal);
-    colors.set(
-      [color.r, color.g, color.b, 1].map((value) => Math.round(value * 255)),
-      vertex * 4,
-    );
-
     const strongest = [...byBone].sort((a, b) => b[1] - a[1]).slice(0, 4);
     const total = strongest.reduce((sum, [, weight]) => sum + weight, 0);
-    strongest.forEach(([bone, weight], slot) => {
-      joints[vertex * 4 + slot] = bones.indexOf(bone);
-      weights[vertex * 4 + slot] = weight / total;
-    });
-  });
+    return {
+      point,
+      normal: normal.toArray(),
+      byColor,
+      color: byColor.indexOf(Math.min(...byColor)),
+      joints: strongest.map(([bone]) => bones.indexOf(bone)),
+      weights: strongest.map(([, weight]) => weight / total),
+    };
+  }
 
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
-  geometry.setAttribute("color", new BufferAttribute(colors, 4, true));
-  geometry.setAttribute("skinIndex", new BufferAttribute(joints, 4));
-  geometry.setAttribute("skinWeight", new BufferAttribute(weights, 4));
-  geometry.setIndex(index);
-  return geometry;
+  const vertices = points.map(createVertex);
+  const cuts = new Map<string, number>();
+  const triangles: number[][] = colors.map(() => []);
+
+  /** The point on an edge where one color changes into the other. */
+  function cut(from: number, to: number) {
+    const key = from < to ? `${from}-${to}` : `${to}-${from}`;
+    const known = cuts.get(key);
+    if (known !== undefined) return known;
+    const [a, b] = from < to ? [from, to] : [to, from];
+    const [first, second] = [vertices[a], vertices[b]];
+    const gap = (vertex: typeof first) =>
+      vertex.byColor[first.color] - vertex.byColor[second.color];
+    const t = Math.min(0.95, Math.max(0.05, gap(first) / (gap(first) - gap(second))));
+    vertices.push(
+      createVertex(
+        first.point.map((value, axis) => value + (second.point[axis] - value) * t) as Point,
+      ),
+    );
+    cuts.set(key, vertices.length - 1);
+    return vertices.length - 1;
+  }
+
+  for (let start = 0; start < index.length; start += 3) {
+    const corners = [index[start], index[start + 1], index[start + 2]];
+    const found = corners.map((corner) => vertices[corner].color);
+    if (found[0] === found[1] && found[1] === found[2]) {
+      triangles[found[0]].push(...corners);
+      continue;
+    }
+    // Turn the triangle until the corner with the other color comes first.
+    const alone = [0, 1, 2].find((item) => {
+      const [next, last] = [(item + 1) % 3, (item + 2) % 3];
+      return found[next] === found[last] && found[item] !== found[next];
+    });
+    if (alone === undefined) {
+      const middle = createVertex(
+        [0, 1, 2].map((axis) =>
+          corners.reduce((sum, corner) => sum + vertices[corner].point[axis] / 3, 0),
+        ) as Point,
+      );
+      vertices.push(middle);
+      const center = vertices.length - 1;
+      corners.forEach((corner, item) => {
+        const next = cut(corner, corners[(item + 1) % 3]);
+        const last = cut(corner, corners[(item + 2) % 3]);
+        triangles[found[item]].push(corner, next, center, corner, center, last);
+      });
+      continue;
+    }
+    const [tip, right, left] = [0, 1, 2].map((item) => corners[(alone + item) % 3]);
+    const [toRight, toLeft] = [cut(tip, right), cut(tip, left)];
+    triangles[vertices[tip].color].push(tip, toRight, toLeft);
+    triangles[vertices[right].color].push(toRight, right, left, toRight, left, toLeft);
+  }
+
+  return new Map(
+    colors.map((color, item) => {
+      // Each mesh only gets the points that it uses. A point on the border of two
+      // texture directions is there twice.
+      const used: number[] = [];
+      const uv: number[] = [];
+      const order = new Map<string, number>();
+      const faces: number[] = [];
+      for (let start = 0; start < triangles[item].length; start += 3) {
+        const corners = triangles[item].slice(start, start + 3);
+        const direction = facing(corners.map((corner) => vertices[corner].normal));
+        for (const corner of corners) {
+          const key = `${corner}-${direction}`;
+          if (!order.has(key)) {
+            order.set(key, used.length);
+            used.push(corner);
+            uv.push(...project(vertices[corner].point, direction, textureSize));
+          }
+          faces.push(order.get(key) as number);
+        }
+      }
+      const read = (values: (vertex: (typeof vertices)[number]) => number[], count: number) =>
+        used.flatMap((vertex) => {
+          const list = values(vertices[vertex]);
+          return Array.from({ length: count }, (_, place) => list[place] ?? 0);
+        });
+      const geometry = new BufferGeometry();
+      const add = (name: string, data: Float32Array | Uint16Array, count: number) =>
+        geometry.setAttribute(name, new BufferAttribute(data, count));
+      add("position", new Float32Array(read((vertex) => vertex.point, 3)), 3);
+      add("normal", new Float32Array(read((vertex) => vertex.normal, 3)), 3);
+      add("skinIndex", new Uint16Array(read((vertex) => vertex.joints, 4)), 4);
+      add("skinWeight", new Float32Array(read((vertex) => vertex.weights, 4)), 4);
+      add("uv", new Float32Array(uv), 2);
+      geometry.setIndex(faces);
+      return [color, geometry];
+    }),
+  );
 }

@@ -3,6 +3,7 @@ import {
   Box,
   ChevronFirst,
   Circle,
+  CircleDot,
   Clapperboard,
   Cone,
   Copy,
@@ -35,6 +36,7 @@ import {
   Move,
   Package,
   PackagePlus,
+  Palette,
   PanelBottom,
   PanelLeft,
   PanelRight,
@@ -65,7 +67,9 @@ import {
 } from "lucide-react";
 import {
   addStarterAssets,
+  addStarterMaterials,
   chooseModels,
+  createNewMaterial,
   showLibrary,
 } from "../assets/assetActions";
 import { canRedo, canUndo, redo, undo } from "../history/history";
@@ -296,7 +300,7 @@ const staticCommands: Record<StaticCommandId, Command> = {
     run: () => openAddMenu(),
   },
   "assets.import": {
-    label: "Import models",
+    label: "Import models and textures",
     group: "Add",
     Icon: Upload,
     shortcuts: [{ key: "I", shift: true }],
@@ -313,6 +317,18 @@ const staticCommands: Record<StaticCommandId, Command> = {
     group: "Add",
     Icon: PackagePlus,
     run: addStarterAssets,
+  },
+  "assets.starterMaterials": {
+    label: "Add starter materials",
+    group: "Add",
+    Icon: Palette,
+    run: addStarterMaterials,
+  },
+  "assets.newMaterial": {
+    label: "New material",
+    group: "Add",
+    Icon: CircleDot,
+    run: createNewMaterial,
   },
   "object.rename": {
     label: "Rename",

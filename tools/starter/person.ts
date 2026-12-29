@@ -7,6 +7,7 @@ import {
   wave,
   type FacePart,
   type Rig,
+  type Slots,
 } from "./character";
 
 const SKIN = "#d99a6c";
@@ -15,6 +16,23 @@ const SHIRT = "#2f8f8b";
 const PANTS = "#33415e";
 const SHOES = "#f0ede6";
 const DARK = "#17110f";
+const WHITE = "#fdfdfb";
+const IRIS = "#6a4326";
+const SHINE = "#ffffff";
+const MOUTH = "#7a2426";
+
+const slots: Slots = {
+  [SKIN]: { name: "Skin", roughness: 0.7 },
+  [HAIR]: { name: "Hair", roughness: 0.75 },
+  [SHIRT]: { name: "Shirt", roughness: 0.92 },
+  [PANTS]: { name: "Trousers", roughness: 0.92 },
+  [SHOES]: { name: "Shoes", roughness: 0.6 },
+  [WHITE]: { name: "Eyeballs", roughness: 0.28 },
+  [IRIS]: { name: "Irises", roughness: 0.28 },
+  [DARK]: { name: "Pupils", roughness: 0.2 },
+  [SHINE]: { name: "Eye shine", roughness: 0.3 },
+  [MOUTH]: { name: "Mouth", roughness: 0.5 },
+};
 
 const sides = [
   ["L", 1],
@@ -71,13 +89,14 @@ const parts: Part[] = [
 
 const face: FacePart[] = [
   ...sides.flatMap(([, x]): FacePart[] => [
-    { color: "#fdfdfb", at: [x * 0.062, 1.306, 0.147], size: [0.035, 0.04, 0.03] },
-    { color: "#6a4326", at: [x * 0.06, 1.305, 0.161], size: [0.022, 0.026, 0.0185] },
-    { color: DARK, at: [x * 0.059, 1.305, 0.169], size: [0.0135, 0.0165, 0.0125] },
-    { color: "#ffffff", at: [x * 0.059 + 0.007, 1.315, 0.18], size: [0.0045, 0.0052, 0.003], detail: 8 },
+    { color: WHITE, mesh: "Eyeballs", at: [x * 0.062, 1.306, 0.147], size: [0.035, 0.04, 0.03] },
+    { color: IRIS, mesh: "Irises", at: [x * 0.06, 1.305, 0.161], size: [0.022, 0.026, 0.0185] },
+    { color: DARK, mesh: "Pupils", at: [x * 0.059, 1.305, 0.169], size: [0.0135, 0.0165, 0.0125] },
+    { color: SHINE, mesh: "Eye shine", at: [x * 0.059 + 0.007, 1.315, 0.18], size: [0.0045, 0.0052, 0.003], detail: 8 },
     eyelid([x * 0.062, 1.306, 0.144], 0.043, SKIN),
     {
       color: HAIR,
+      mesh: "Eyebrows",
       at: [x * 0.064, 1.365, 0.157],
       size: [0.032, 0.0075, 0.009],
       rotation: [0, x * 0.35, x * -0.1],
@@ -86,7 +105,8 @@ const face: FacePart[] = [
     },
   ]),
   {
-    color: "#7a2426",
+    color: MOUTH,
+    mesh: "Mouth",
     at: [0, 1.213, 0.1605],
     size: [0.038, 0.024, 0.012],
     detail: 18,
@@ -100,7 +120,8 @@ const face: FacePart[] = [
 ];
 
 export function buildPerson() {
-  const { root, boneOf } = buildCharacter({
+  const character = buildCharacter({
+    slots,
     name: "Person",
     rig,
     parts,
@@ -108,7 +129,7 @@ export function buildPerson() {
     headBone: "Head",
     cell: 0.0165,
     softness: 0.05,
-    morphNames: ["blink", "mouthOpen", "smile", "browsUp"],
+    textureSize: 0.6,
   });
 
   // The arms hang closer to the body than in the rest pose.
@@ -129,7 +150,7 @@ export function buildPerson() {
       LowerArmL: { turn: [() => -0.15, 0, 0] },
       LowerArmR: { turn: [() => -0.15, 0, 0] },
     },
-    boneOf,
+    character,
     { blink: peaks([0.18, 0.61, 0.67], 0.026), smile: () => 0.35 },
   );
 
@@ -153,7 +174,7 @@ export function buildPerson() {
       UpperArmR: { turn: [wave(0.5, 1, 0), 0, () => DOWN] },
       LowerArmR: { turn: [wave(0.2, 1, 0, -0.45), 0, 0] },
     },
-    boneOf,
+    character,
     { smile: () => 0.25 },
   );
 
@@ -177,7 +198,7 @@ export function buildPerson() {
         ],
       },
     },
-    boneOf,
+    character,
     { smile: (phase) => 0.35 + 0.65 * raise(phase), browsUp: raise },
   );
 
@@ -192,7 +213,7 @@ export function buildPerson() {
       UpperArmR: { turn: [wave(0.14, 2, 0.4, -0.2), 0, () => DOWN * 0.8] },
       LowerArmR: { turn: [wave(0.22, 3, 0.4, -0.85), 0, 0] },
     },
-    boneOf,
+    character,
     {
       mouthOpen: (phase) =>
         Math.max(0, Math.sin(phase * Math.PI * 22)) *
@@ -201,5 +222,5 @@ export function buildPerson() {
       blink: peaks([0.4, 0.85], 0.035),
     },
   );
-  return { scene: root, clips: [idle, walk, waveClip, talk] };
+  return { scene: character.root, clips: [idle, walk, waveClip, talk] };
 }

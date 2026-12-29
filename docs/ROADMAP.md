@@ -57,7 +57,7 @@ Not part of this phase: textures, real shadows, and more environments.
 - [x] File and Edit menus
 - [x] Tests for the scene, history, project format, and saving
 
-## Phase 4: Asset library and 3D model import (done, waiting for approval)
+## Phase 4: Asset library and 3D model import (done)
 
 - [x] Asset records with details, tags, license, and facts about the model
 - [x] Import GLB and GLTF files, also with separate textures and data files
@@ -74,39 +74,59 @@ Not part of this phase: textures, real shadows, and more environments.
 - [x] Starter models made by the code in `tools/starter`
 - [x] Tests for assets, packages, and models in the scene
 
-Shown as not available yet: materials, textures, and animations as own assets.
+Shown as not available yet: animations as own assets.
 Not tested with real files: Draco and Meshopt compression. KTX2 textures are
 not supported.
 
-## Phase 5: Material and texture editor
+## Phase 5: Material and texture editor (done, waiting for approval)
 
-- [~] Color, roughness, and metalness of simple shapes
-- [ ] Materials of imported models, textures, and a material library
+- [x] Own materials for objects, material slots, and single meshes
+- [x] Original materials of models stay, and can always come back
+- [x] Shared materials when the user asks for them, and "make unique"
+- [x] Standard, physical, toon, and unlit materials with a warning before a
+  change hides something
+- [x] Material tab with reset, copy, paste, share, and save to the library
+- [x] PNG, JPEG, and WebP textures with position, repeat, rotation, and filter
+- [x] Texture and material library with 22 starter materials
+- [x] Material preview with shapes, lights, and backgrounds
+- [x] Toon shading with bands, shadow brightness, flat shading, and an own
+  gradient image
+- [x] Cat and person with a material for each color
+- [x] Project version 3, and packages with textures
+- [x] Tests for materials, textures, migration, and packages
 
-## Phase 6: Cinematic camera system
+Decided against for now: outlines. See the architecture notes.
+Not part of this phase: UV editing, hair, light inside skin, cloth, and fluids.
+
+## Phase 6: Lighting and environment studio
+
+- [~] Sunlight strength, and two fixed environments
+- [ ] Lights as objects, shadows, sky images, and reflections
+
+## Phase 7: Cinematic camera system
 
 - [~] Camera presets and transitions (three fixed shots and five orthographic
   editing views)
 - [ ] Multiple cameras, paths, keyframes, and preview
 - [ ] Depth of field and cinematic effects
 
-## Phase 7: Animation and timeline
+## Phase 8: Animation and timeline
 
 - [~] Playback controls (one fixed 15-second sequence, no editing)
 - [~] One clip for each model, with speed and repeat
 - [ ] Tracks, keyframes, curves, blending, and zoom
 - [ ] Edit shots and add timeline changes to the history
 
-## Phase 8: Character studio
+## Phase 9: Character studio
 
 - [~] Bones, clips, and face shapes are found during import and kept
 - [ ] Poses, expressions, dialogue, and lip sync
 
-## Phase 9: AI integration
+## Phase 10: AI integration
 
 - [ ] Not started. Paid services need approval first.
 
-## Phase 10: Rendering and export
+## Phase 11: Rendering and export
 
 - [~] Image export (PNG at viewport size)
 - [ ] Video export, resolution, FPS, progress, and audio
@@ -179,8 +199,32 @@ not supported.
   file is not changed.
 - **One model in memory, many copies.** `modelCache.ts` counts the users of a
   model and frees it 15 seconds after the last one. Copies share shapes and
-  materials but have their own bones. Phase 5 must copy a material before it
-  changes it for one object.
+  materials but have their own bones.
+- **Materials are changes on top of the original.** `SceneData.materials` holds
+  all materials of a scene, and `SceneObject.materials` points to them for the
+  whole object, a slot, or a mesh. The smallest part wins. A style with the base
+  "original" only has the changed values. The original is never in the project
+  and never changes.
+- **Two objects share a material only on purpose.** The first change makes a
+  material for that object. A duplicate gets its own copy, unless the material is
+  marked as shared.
+- **Library materials are copied into the scene.** A later change in the library,
+  or deleting the material there, does not change a film. Textures are not
+  copied, so they are protected like models.
+- **Three.js materials follow the data outside of React.** `binder.ts` listens to
+  the scene and updates only the materials of its object. `LiveMaterial` changes
+  values in place, so a slider needs no new shader.
+- **Changing the type keeps the settings.** The values that a type does not use
+  stay in the data and come back with the old type.
+- **Images are loaded once.** `textureCache.ts` shares one image for all
+  materials, and Three.js then also uses one copy on the graphics card. Colors
+  use sRGB, and all other textures are plain numbers.
+- **A wrong material does not close a project.** The reader leaves it out, tells
+  the user, and keeps the old data as a damaged copy.
+- **No outlines yet.** This was a decision on paper, without a trial. The outline
+  helper of Three.js takes over the render call and draws every mesh a second
+  time, pushed outwards. Hard edges, such as on furniture, break open that way.
+  A pass over the finished image fits better, and belongs to the rendering phase.
 - **Clips are a function of time.** `ModelInstance` sets the clip to the time of
   the timeline and does not add up frame times. Every frame is repeatable, which
   video export needs.
@@ -214,5 +258,12 @@ not supported.
   The object then shows a box until the file is connected again.
 - Objects with the same model are drawn one by one. Hundreds of copies are slow.
 - Lights inside a model also light the scene.
+- The scene has no reflections yet, so metal and glass look plain.
+- Glass (transmission) draws the scene one more time.
+- Without texture coordinates (UV), an image shows as one flat color. The starter
+  furniture and environments have none.
+- Materials belong to numbered parts of a model. After a model is replaced by a
+  different file, a material can be on another part.
+- The Skimmer keeps its fixed materials.
 - An object that leaves a group with uneven scale and rotation can change its
   shape a little, because position, rotation, and scale cannot store a skew.

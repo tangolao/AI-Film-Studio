@@ -1,3 +1,4 @@
+import type { MaterialGroup, MaterialStyle } from "../materials/types";
 import type { Vector } from "../scene/types";
 
 /*
@@ -21,19 +22,17 @@ export const assetCategories = [
 ] as const;
 export type AssetCategory = (typeof assetCategories)[number];
 
-/** Planned categories. The studio cannot import these kinds of files yet. */
-export const plannedCategories = [
-  "materials",
-  "textures",
-  "animations",
-] as const;
+/** Planned category. The studio cannot import these files alone yet. */
+export const plannedCategories = ["animations"] as const;
 
-/** Only models work now. Textures, audio, and HDRI files can follow. */
-export const assetTypes = ["model"] as const;
+export const assetTypes = ["model", "texture", "material"] as const;
 export type AssetType = (typeof assetTypes)[number];
 
 export const assetFormats = ["glb", "gltf"] as const;
 export type AssetFormat = (typeof assetFormats)[number];
+
+export const textureFormats = ["png", "jpeg", "webp"] as const;
+export type TextureFormat = (typeof textureFormats)[number];
 
 export const assetOrigins = ["import", "starter"] as const;
 
@@ -69,25 +68,57 @@ export type ModelInfo = {
   missingFiles: string[];
 };
 
-export type AssetRecord = {
+/** What all assets have. */
+export type AssetBase = {
   id: AssetId;
-  type: AssetType;
   name: string;
-  category: AssetCategory;
   tags: string[];
   description: string;
-  fileName: string;
-  format: AssetFormat;
-  /** All files together, in bytes. */
-  size: number;
-  /** The key of the binary files. Assets with equal files share one copy. */
-  fileHash: string;
   hasThumbnail: boolean;
   createdAt: string;
   modifiedAt: string;
   source: AssetSource;
-  model: ModelInfo;
 };
+
+/** The binary files of an asset. */
+type FileDetails = {
+  fileName: string;
+  /** All files together, in bytes. */
+  size: number;
+  /** The key of the binary files. Assets with equal files share one copy. */
+  fileHash: string;
+};
+
+export type ModelAsset = AssetBase &
+  FileDetails & {
+    type: "model";
+    category: AssetCategory;
+    format: AssetFormat;
+    model: ModelInfo;
+  };
+
+export type TextureInfo = { width: number; height: number };
+
+export type TextureAsset = AssetBase &
+  FileDetails & {
+    type: "texture";
+    format: TextureFormat;
+    texture: TextureInfo;
+  };
+
+/** A reusable look. It has no files, but it can use texture assets. */
+export type MaterialAsset = AssetBase & {
+  type: "material";
+  group: MaterialGroup;
+  style: MaterialStyle;
+};
+
+export type AssetRecord = ModelAsset | TextureAsset | MaterialAsset;
+export type FileAsset = ModelAsset | TextureAsset;
+
+export function hasFile(asset: AssetRecord): asset is FileAsset {
+  return asset.type !== "material";
+}
 
 /** The original files of an asset. Their content is never changed. */
 export type AssetBundle = {

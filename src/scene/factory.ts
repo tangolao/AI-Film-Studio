@@ -1,4 +1,4 @@
-import type { AssetRecord } from "../assets/types";
+import type { ModelAsset } from "../assets/types";
 import type {
   ObjectId,
   PrimitiveKind,
@@ -47,7 +47,7 @@ function createObject(
     id: createId(),
     geometry: null,
     asset: null,
-    material: null,
+    materials: {},
     motion: null,
     animation: null,
     transform: defaultTransform,
@@ -65,12 +65,11 @@ export function createPrimitive(kind: PrimitiveKind): SceneObject {
     name: primitiveNames[kind],
     type: "primitive",
     geometry: kind,
-    material: { color: "#c9c5bd", roughness: 0.6, metalness: 0 },
   });
 }
 
 /** Places a library asset in the scene. The model file is not copied. */
-export function createModelObject({ id, name, model }: AssetRecord): SceneObject {
+export function createModelObject({ id, name, model }: ModelAsset): SceneObject {
   return createObject({
     name,
     type: "model",
@@ -88,6 +87,7 @@ export function createGroup(): SceneObject {
 export function createEmptyScene(): SceneData {
   return {
     objects: {},
+    materials: {},
     rootIds: [],
     environment: { preset: "empty", sunlight: 3, altitude: 1.1 },
   };
@@ -105,6 +105,7 @@ export function createRiverRunScene(): SceneData {
 
   return {
     objects: { [skimmer.id]: skimmer },
+    materials: {},
     rootIds: [skimmer.id],
     environment: { preset: "river", sunlight: 3, altitude: 1.1 },
   };

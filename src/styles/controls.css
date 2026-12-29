@@ -295,6 +295,13 @@ select:disabled {
   accent-color: var(--studio-accent);
 }
 
+.warning-text {
+  padding-left: var(--space-sm);
+  border-left: 2px solid var(--studio-accent-text);
+  color: var(--studio-text-secondary);
+  font-size: var(--text-sm);
+}
+
 .problem-text {
   color: var(--studio-danger);
   font-size: var(--text-sm);

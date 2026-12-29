@@ -2,6 +2,7 @@ import { Matrix4, Vector3 } from "three";
 import { createGroup, createId, uniqueName } from "./factory";
 import { canSetParent, subtreeOf, topLevelOf } from "./hierarchy";
 import { transformUnderParent, worldMatrix } from "./matrices";
+import type { ObjectMaterials } from "../materials/types";
 import type { ObjectId, SceneData, SceneObject } from "./types";
 
 /*
@@ -59,6 +60,31 @@ export function insertObject(
   ]);
 }
 
+/** Forgets materials that no object uses any more. Undo brings them back. */
+export function removeUnusedMaterials(data: SceneData): SceneData {
+  const used = new Set(
+    Object.values(data.objects).flatMap((item) => Object.values(item.materials)),
+  );
+  const entries = Object.entries(data.materials);
+  const kept = entries.filter(([id]) => used.has(id));
+  return kept.length === entries.length
+    ? data
+    : { ...data, materials: Object.fromEntries(kept) };
+}
+
+/** Copies the own materials of an object. Shared materials stay shared. */
+function copyMaterials(data: SceneData, { materials }: SceneObject) {
+  const added: SceneData["materials"] = {};
+  const copied = Object.entries(materials).map(([part, id = ""]) => {
+    const material = data.materials[id];
+    if (!material || material.shared) return [part, id];
+    const copy = { ...material, id: createId() };
+    added[copy.id] = copy;
+    return [part, copy.id];
+  });
+  return { added, materials: Object.fromEntries(copied) as ObjectMaterials };
+}
+
 /** Removes objects together with everything inside them. */
 export function removeObjects(data: SceneData, ids: ObjectId[]): SceneData {
   let next = data;
@@ -71,7 +97,7 @@ export function removeObjects(data: SceneData, ids: ObjectId[]): SceneData {
     for (const object of subtreeOf(data, id)) delete objects[object.id];
     next = { ...next, objects };
   }
-  return next;
+  return removeUnusedMaterials(next);
 }
 
 /** Copies objects with their children and puts each copy after its source. */
@@ -89,9 +115,11 @@ export function duplicateObjects(
 
     for (const source of sources) {
       const isTop = source.id === id;
+      const { added, materials } = copyMaterials(data, source);
       const copy: SceneObject = {
         ...structuredClone(source),
         id: copyOf(source.id),
+        materials,
         name: uniqueName(next, source.name),
         // An unlocked copy is ready to edit.
         locked: isTop ? false : source.locked,
@@ -100,7 +128,11 @@ export function duplicateObjects(
           : copyOf(source.parentId as ObjectId),
         childIds: source.childIds.map(copyOf),
       };
-      next = { ...next, objects: { ...next.objects, [copy.id]: copy } };
+      next = {
+        ...next,
+        objects: { ...next.objects, [copy.id]: copy },
+        materials: { ...next.materials, ...added },
+      };
     }
 
     const { parentId } = data.objects[id];

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import type { DragEvent } from "react";
-import { importAnyFiles } from "../assets/assetActions";
-import { addAsset } from "../scene/actions";
+import {
+  applyLibraryMaterial,
+  applyLibraryTexture,
+  importAnyFiles,
+} from "../assets/assetActions";
+import { addAsset, select } from "../scene/actions";
 import { viewportRuntime } from "../scene/runtime";
 import { useAssets } from "../store/useAssetStore";
 import { ASSET_DRAG_TYPE, readDroppedFiles } from "../utils/droppedFiles";
@@ -46,8 +50,17 @@ export function useViewportDrop() {
 
         const asset =
           useAssets.getState().records[dataTransfer.getData(ASSET_DRAG_TYPE)];
-        if (asset) {
+        if (asset?.type === "model") {
           addAsset(asset, point);
+          return;
+        }
+        if (asset) {
+          // Materials and images go to the part under the pointer.
+          const target = viewportRuntime.api?.pickPart(clientX, clientY);
+          const targets = target ? [target] : [];
+          if (target) select([target.objectId]);
+          if (asset.type === "material") applyLibraryMaterial(asset.id, targets);
+          else void applyLibraryTexture(asset, targets);
           return;
         }
         void readDroppedFiles(dataTransfer).then((files) =>

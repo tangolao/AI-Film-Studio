@@ -39,7 +39,7 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
   );
   if (!object) return null;
 
-  const { transform, geometry, material, asset, motion, animation } = object;
+  const { transform, geometry, asset, motion, animation } = object;
   const node = (
     <group
       ref={connect}
@@ -48,12 +48,10 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
       scale={transform.scale}
       visible={object.visible}
     >
-      {geometry && material && (
-        <PrimitiveMesh kind={geometry} material={material} />
-      )}
+      {geometry && <PrimitiveMesh id={id} kind={geometry} />}
       {asset?.source === "builtin" && <SkimmerModel />}
       {asset?.source === "library" && (
-        <ModelInstance assetId={asset.id} animation={animation} />
+        <ModelInstance objectId={id} assetId={asset.id} animation={animation} />
       )}
       {object.childIds.map((childId) => (
         <SceneObjectNode key={childId} id={childId} />

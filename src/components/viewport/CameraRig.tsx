@@ -20,6 +20,7 @@ import {
   type OrthographicCamera as OrthographicCameraObject,
   type PerspectiveCamera as PerspectiveCameraObject,
 } from "three";
+import { partOfMesh } from "../../materials/binder";
 import { isVisible } from "../../scene/hierarchy";
 import { getNode, viewportRuntime } from "../../scene/runtime";
 import type { ObjectId } from "../../scene/types";
@@ -183,6 +184,18 @@ export default function CameraRig() {
       );
     }
 
+    function hitAt(clientX: number, clientY: number) {
+      aim(clientX, clientY);
+      const scene = useScene.getState();
+      const roots = scene.rootIds.flatMap((id) => getNode(id) ?? []);
+      for (const { object } of raycaster.intersectObjects(roots, true)) {
+        const id = objectIdOf(object);
+        // Three.js also finds hidden objects, so skip them here.
+        if (id && isVisible(scene, id)) return { id, mesh: object };
+      }
+      return null;
+    }
+
     viewportRuntime.api = {
       groundPoint(clientX, clientY) {
         aim(clientX, clientY);
@@ -194,15 +207,12 @@ export default function CameraRig() {
       },
 
       pick(clientX, clientY) {
-        aim(clientX, clientY);
-        const scene = useScene.getState();
-        const roots = scene.rootIds.flatMap((id) => getNode(id) ?? []);
-        for (const hit of raycaster.intersectObjects(roots, true)) {
-          const id = objectIdOf(hit.object);
-          // Three.js also finds hidden objects, so skip them here.
-          if (id && isVisible(scene, id)) return id;
-        }
-        return null;
+        return hitAt(clientX, clientY)?.id ?? null;
+      },
+
+      pickPart(clientX, clientY) {
+        const hit = hitAt(clientX, clientY);
+        return hit && { objectId: hit.id, part: partOfMesh(hit.mesh) };
       },
 
       frame(ids) {

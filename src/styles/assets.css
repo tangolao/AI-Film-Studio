@@ -306,7 +306,7 @@
   gap: var(--space-xs);
 }
 
-.asset-tools .button:last-child {
+.asset-tools button.button:last-child {
   margin-left: auto;
 }
 

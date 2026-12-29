@@ -1,3 +1,5 @@
+import { parseStyle } from "../materials/schema";
+import { materialGroups } from "../materials/types";
 import {
   anyText,
   choice,
@@ -17,6 +19,8 @@ import {
   assetFormats,
   assetOrigins,
   assetTypes,
+  textureFormats,
+  type AssetBase,
   type AssetRecord,
   type ModelInfo,
 } from "./types";
@@ -92,12 +96,9 @@ function modelInfo(value: unknown, path: string): ModelInfo {
 export function parseAssetRecord(value: unknown, path: string): AssetRecord {
   const data = record(value, path);
   const source = record(data.source, `${path}.source`);
-  if (!isHash(data.fileHash)) fail(`${path}.fileHash`, "is not a valid hash");
-  return {
+  const base: AssetBase = {
     id: id(data.id, `${path}.id`),
-    type: choice(data.type, assetTypes, `${path}.type`),
     name: text(data.name, `${path}.name`),
-    category: choice(data.category, assetCategories, `${path}.category`),
     tags: list(
       data.tags,
       `${path}.tags`,
@@ -105,10 +106,6 @@ export function parseAssetRecord(value: unknown, path: string): AssetRecord {
       50,
     ),
     description: anyText(data.description, `${path}.description`),
-    fileName: text(data.fileName, `${path}.fileName`, 300),
-    format: choice(data.format, assetFormats, `${path}.format`),
-    size: count(data.size, `${path}.size`),
-    fileHash: data.fileHash,
     hasThumbnail: flag(data.hasThumbnail, `${path}.hasThumbnail`),
     createdAt: date(data.createdAt, `${path}.createdAt`),
     modifiedAt: date(data.modifiedAt, `${path}.modifiedAt`),
@@ -118,6 +115,42 @@ export function parseAssetRecord(value: unknown, path: string): AssetRecord {
       license: anyText(source.license, `${path}.source.license`),
       url: anyText(source.url, `${path}.source.url`),
     },
+  };
+  const type = choice(data.type, assetTypes, `${path}.type`);
+  if (type === "material") {
+    return {
+      ...base,
+      type,
+      group: choice(data.group, materialGroups, `${path}.group`),
+      style: parseStyle(data.style, `${path}.style`),
+    };
+  }
+
+  if (!isHash(data.fileHash)) fail(`${path}.fileHash`, "is not a valid hash");
+  const file = {
+    fileName: text(data.fileName, `${path}.fileName`, 300),
+    size: count(data.size, `${path}.size`),
+    fileHash: data.fileHash,
+  };
+  if (type === "texture") {
+    const texture = record(data.texture, `${path}.texture`);
+    return {
+      ...base,
+      ...file,
+      type,
+      format: choice(data.format, textureFormats, `${path}.format`),
+      texture: {
+        width: number(texture.width, `${path}.texture.width`, 1),
+        height: number(texture.height, `${path}.texture.height`, 1),
+      },
+    };
+  }
+  return {
+    ...base,
+    ...file,
+    type,
+    category: choice(data.category, assetCategories, `${path}.category`),
+    format: choice(data.format, assetFormats, `${path}.format`),
     model: modelInfo(data.model, `${path}.model`),
   };
 }

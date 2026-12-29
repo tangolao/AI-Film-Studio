@@ -46,6 +46,8 @@ export function bundleSize({ files }: AssetBundle) {
 /** A file with its path inside a dropped folder. */
 export type ImportFile = { path: string; data: Blob };
 
+export const isImagePath = (path: string) => /\.(png|jpe?g|webp)$/i.test(path);
+
 const isModel = (path: string) => /\.(glb|gltf)$/i.test(path);
 
 /**

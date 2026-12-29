@@ -9,11 +9,10 @@ import {
 } from "three/examples/jsm/libs/fflate.module.js";
 import {
   addPackedAssets,
-  importFiles,
   startLibrary,
 } from "../src/assets/library";
 import { assetIdsInProject, replaceAssetIds } from "../src/assets/references";
-import type { AssetRecord } from "../src/assets/types";
+import { hasFile, type ModelAsset } from "../src/assets/types";
 import { readLiveProject } from "../src/project/liveProject";
 import {
   isSafePath,
@@ -26,13 +25,14 @@ import { createEmptyScene } from "../src/scene/factory";
 import { useAssets } from "../src/store/useAssetStore";
 import { useProject } from "../src/store/useProjectStore";
 import {
+  importModel,
   MemoryAssetStorage,
   resetScene,
   starterFile,
 } from "./support/helpers";
 
 let storage: MemoryAssetStorage;
-let chair: AssetRecord;
+let chair: ModelAsset;
 let content: Uint8Array<ArrayBuffer>;
 
 async function useEmptyLibrary() {
@@ -45,7 +45,7 @@ function packOpenProject() {
   const project = readLiveProject();
   return writePackage(
     project,
-    project.assets.map((asset) => ({
+    project.assets.filter(hasFile).map((asset) => ({
       asset,
       bundle: storage.files.get(asset.fileHash) ?? null,
       thumbnail: new Blob(["picture"]),
@@ -64,7 +64,7 @@ beforeEach(async () => {
     assets: [],
   });
   resetScene(createEmptyScene());
-  [chair] = (await importFiles([starterFile("chair.glb")])).added;
+  chair = await importModel("chair.glb");
   addAsset(chair);
   addAsset(chair);
   content = await packOpenProject();
@@ -129,7 +129,7 @@ test("importing a package twice does not make duplicates", async () => {
 test("a file that is already here under another ID is used again", async () => {
   const { assets, project } = await readPackage(content);
   await useEmptyLibrary();
-  const [own] = (await importFiles([starterFile("chair.glb")])).added;
+  const own = await importModel("chair.glb");
   const newIds = await addPackedAssets(assets);
   assert.equal(newIds.get(chair.id), own.id);
   const next = replaceAssetIds(project, newIds);
@@ -140,7 +140,7 @@ test("a file that is already here under another ID is used again", async () => {
 test("an ID that belongs to another file gets a new ID", async () => {
   const { assets } = await readPackage(content);
   await useEmptyLibrary();
-  const [table] = (await importFiles([starterFile("table.glb")])).added;
+  const table = await importModel("table.glb");
   useAssets.setState({
     records: { [chair.id]: { ...table, id: chair.id } },
   });

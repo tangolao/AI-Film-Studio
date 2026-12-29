@@ -7,6 +7,7 @@ import {
   wave,
   type FacePart,
   type Rig,
+  type Slots,
 } from "./character";
 
 const FUR = "#e08a3c";
@@ -15,6 +16,25 @@ const CREAM = "#fbe9cf";
 const PINK = "#ee9a94";
 const DARK = "#1d1512";
 const IRIS = "#5fae5b";
+const WHITE = "#fdfdfb";
+const SHINE = "#ffffff";
+const WHISKER = "#fff7ea";
+const NOSE = "#d9706c";
+const MOUTH = "#6b1f22";
+
+const slots: Slots = {
+  [FUR]: { name: "Fur" },
+  [STRIPE]: { name: "Stripes" },
+  [CREAM]: { name: "Light fur" },
+  [PINK]: { name: "Inner ears" },
+  [WHITE]: { name: "Eyeballs", roughness: 0.28 },
+  [IRIS]: { name: "Irises", roughness: 0.28 },
+  [DARK]: { name: "Pupils", roughness: 0.2 },
+  [SHINE]: { name: "Eye shine", roughness: 0.3 },
+  [WHISKER]: { name: "Whiskers", roughness: 0.6 },
+  [NOSE]: { name: "Nose", roughness: 0.4 },
+  [MOUTH]: { name: "Mouth", roughness: 0.5 },
+};
 
 const rig: Rig = {
   Root: { parent: null, at: [0, 0, 0] },
@@ -89,14 +109,15 @@ const parts: Part[] = [
 
 const face: FacePart[] = [
   ...sides.flatMap(([, x]): FacePart[] => [
-    { color: "#fdfdfb", at: [x * 0.057, 0.43, 0.231], size: [0.037, 0.042, 0.03] },
-    { color: IRIS, at: [x * 0.055, 0.429, 0.2435], size: [0.028, 0.034, 0.021] },
-    { color: DARK, at: [x * 0.054, 0.429, 0.2525], size: [0.018, 0.026, 0.0145] },
-    { color: "#ffffff", at: [x * 0.054 + 0.008, 0.441, 0.265], size: [0.006, 0.0072, 0.003], detail: 8 },
+    { color: WHITE, mesh: "Eyeballs", at: [x * 0.057, 0.43, 0.231], size: [0.037, 0.042, 0.03] },
+    { color: IRIS, mesh: "Irises", at: [x * 0.055, 0.429, 0.2435], size: [0.028, 0.034, 0.021] },
+    { color: DARK, mesh: "Pupils", at: [x * 0.054, 0.429, 0.2525], size: [0.018, 0.026, 0.0145] },
+    { color: SHINE, mesh: "Eye shine", at: [x * 0.054 + 0.008, 0.441, 0.265], size: [0.006, 0.0072, 0.003], detail: 8 },
     eyelid([x * 0.057, 0.43, 0.2275], 0.046, FUR),
     ...[-1, 0, 1].map(
       (row): FacePart => ({
-        color: "#fff7ea",
+        color: WHISKER,
+        mesh: "Whiskers",
         at: [x * 0.115, 0.378 + row * 0.011, 0.246],
         size: [0.052, 0.0012, 0.0012],
         rotation: [0, x * 0.35, x * row * 0.16],
@@ -104,9 +125,10 @@ const face: FacePart[] = [
       }),
     ),
   ]),
-  { color: "#d9706c", at: [0, 0.4, 0.27], size: [0.0145, 0.0095, 0.009], detail: 10 },
+  { color: NOSE, mesh: "Nose", at: [0, 0.4, 0.27], size: [0.0145, 0.0095, 0.009], detail: 10 },
   {
-    color: "#6b1f22",
+    color: MOUTH,
+    mesh: "Mouth",
     at: [0, 0.362, 0.2585],
     size: [0.026, 0.018, 0.01],
     detail: 16,
@@ -128,7 +150,8 @@ const legs = [
 ] as const;
 
 export function buildCat() {
-  const { root, boneOf } = buildCharacter({
+  const character = buildCharacter({
+    slots,
     name: "Cat",
     rig,
     parts,
@@ -136,7 +159,7 @@ export function buildCat() {
     headBone: "Head",
     cell: 0.0105,
     softness: 0.045,
-    morphNames: ["blink", "mouthOpen", "smile"],
+    textureSize: 0.4,
   });
 
   const tail = (size: number, repeats: number) =>
@@ -163,7 +186,7 @@ export function buildCat() {
       EarR: { turn: [0, 0, peaks([0.72], 0.03, 0.35)] },
       ...tail(0.22, 1),
     },
-    boneOf,
+    character,
     { blink: peaks([0.22, 0.68, 0.74], 0.028) },
   );
 
@@ -194,7 +217,7 @@ export function buildCat() {
       ),
       ...tail(0.16, 1),
     },
-    boneOf,
+    character,
   );
 
   const talk = createClip(
@@ -205,7 +228,7 @@ export function buildCat() {
       Head: { turn: [wave(0.07, 3), wave(0.12, 1), wave(0.06, 2)] },
       ...tail(0.18, 1),
     },
-    boneOf,
+    character,
     {
       mouthOpen: (phase) =>
         Math.max(0, Math.sin(phase * Math.PI * 14)) *
@@ -214,5 +237,5 @@ export function buildCat() {
       blink: peaks([0.45], 0.05),
     },
   );
-  return { scene: root, clips: [idle, walk, talk] };
+  return { scene: character.root, clips: [idle, walk, talk] };
 }

@@ -46,6 +46,8 @@ export type StaticCommandId =
   | "add.menu"
   | "assets.import"
   | "assets.starter"
+  | "assets.starterMaterials"
+  | "assets.newMaterial"
   | "assets.show"
   | "object.rename"
   | "object.duplicate"

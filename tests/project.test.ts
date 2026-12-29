@@ -5,7 +5,13 @@ import { parseProject, parseProjectText } from "../src/project/schema";
 import { planBackup } from "../src/project/storage";
 import { createProject } from "../src/project/templates";
 import { SCHEMA_VERSION, type Project } from "../src/project/types";
-import type { AssetRecord } from "../src/assets/types";
+import type {
+  MaterialAsset,
+  ModelAsset,
+  TextureAsset,
+} from "../src/assets/types";
+import { assignStyle } from "../src/materials/changes";
+import { blankStyle, createTextureSettings } from "../src/materials/style";
 import {
   createGroup,
   createModelObject,
@@ -18,7 +24,7 @@ import {
   shotStart,
 } from "../src/timeline/timeline";
 
-const exampleAsset: AssetRecord = {
+const exampleAsset: ModelAsset = {
   id: "ship",
   type: "model",
   name: "Ship",
@@ -49,11 +55,38 @@ const exampleAsset: AssetRecord = {
   },
 };
 
+const details = {
+  tags: [],
+  description: "",
+  hasThumbnail: false,
+  createdAt: exampleAsset.createdAt,
+  modifiedAt: exampleAsset.modifiedAt,
+  source: exampleAsset.source,
+};
+const exampleTexture: TextureAsset = {
+  ...details,
+  id: "paint",
+  type: "texture",
+  name: "Paint",
+  fileName: "paint.png",
+  format: "png",
+  size: 99,
+  fileHash: "cd".repeat(32),
+  texture: { width: 512, height: 256 },
+};
+const exampleMaterial: MaterialAsset = {
+  ...details,
+  id: "gold",
+  type: "material",
+  name: "Gold",
+  group: "custom",
+  style: blankStyle("standard", { color: "#ffcc00", metalness: 1 }),
+};
+
 function createFullProject(): Project {
   const project = createProject("river", "Test film");
   const cube = createPrimitive("cube");
   const group = createGroup();
-  cube.material = { color: "#3b82f6", roughness: 0.25, metalness: 0.75 };
   cube.transform = {
     position: [1.5, -2, 0.125],
     rotation: [0.1, 0.2, 0.3],
@@ -62,6 +95,18 @@ function createFullProject(): Project {
   let scene = insertObject(insertObject(project.scene, cube), group);
   scene = moveObjects(scene, [cube.id], group.id, 0);
   scene = insertObject(scene, createModelObject(exampleAsset));
+  const style = blankStyle(
+    "toon",
+    { color: "#3b82f6", bands: 4 },
+    { color: createTextureSettings("paint") },
+  );
+  scene = assignStyle(
+    scene,
+    { objectId: cube.id, part: "material:0" },
+    style,
+    "Blue",
+    style,
+  );
   scene.objects[cube.id] = {
     ...scene.objects[cube.id],
     locked: true,
@@ -72,7 +117,7 @@ function createFullProject(): Project {
     scene,
     camera: { view: "top", position: [1, 2, 3], target: [4, 5, 6] },
     timeline: { ...project.timeline, playbackSpeed: 1.5 },
-    assets: [exampleAsset],
+    assets: [exampleAsset, exampleTexture, exampleMaterial],
   };
 }
 
@@ -136,9 +181,9 @@ test("wrong values are refused with a clear path", () => {
   );
   assert.match(
     errorAfter((p) => {
-      objectOf(p).material = { color: "red", roughness: 0, metalness: 0 };
+      objectOf(p).materials = { "leg:1": "x" } as never;
     }),
-    /color/,
+    /not a part of a model/,
   );
 });
 
@@ -215,16 +260,70 @@ test("wrong asset details are refused", () => {
 test("projects of version 1 still open", () => {
   const project = structuredClone(createProject("river", "Old film")) as never as {
     schemaVersion: number;
-    scene: { objects: Record<string, { animation?: unknown }> };
+    scene: {
+      materials?: unknown;
+      objects: Record<string, Record<string, unknown>>;
+    };
   };
   project.schemaVersion = 1;
+  delete project.scene.materials;
   for (const object of Object.values(project.scene.objects)) {
     delete object.animation;
+    delete object.materials;
+    object.material = null;
   }
   const result = parseProject(project);
   assert.ok(result.ok, result.ok ? "" : result.message);
   assert.equal(result.project.schemaVersion, SCHEMA_VERSION);
   assert.equal(result.project.scene.objects.skimmer.animation, null);
+});
+
+test("projects of version 2 keep the look of their shapes", () => {
+  const cube = createPrimitive("cube");
+  const project = createProject("empty", "Old film");
+  project.scene = insertObject(project.scene, cube);
+  const { materials: _, ...scene } = project.scene;
+  const { materials: __, ...oldCube } = scene.objects[cube.id];
+  const old = {
+    ...project,
+    schemaVersion: 2,
+    scene: {
+      ...scene,
+      objects: {
+        [cube.id]: {
+          ...oldCube,
+          material: { color: "#ff0000", roughness: 0.2, metalness: 0.9 },
+        },
+      },
+    },
+  };
+  const result = parseProject(old);
+  assert.ok(result.ok, result.ok ? "" : result.message);
+  assert.deepEqual(result.warnings, []);
+  const { scene: next } = result.project;
+  const material =
+    next.materials[next.objects[cube.id].materials["material:0"] ?? ""];
+  assert.deepEqual(material.style.values, {
+    color: "#ff0000",
+    roughness: 0.2,
+    metalness: 0.9,
+  });
+  assert.equal(material.style.base, "original");
+  assert.equal(material.shared, false);
+});
+
+test("a wrong material does not close the whole project", () => {
+  const project = structuredClone(createFullProject());
+  const [id] = Object.keys(project.scene.materials);
+  project.scene.materials[id].style.values.opacity = 7;
+  const result = parseProject(project);
+  assert.ok(result.ok);
+  assert.equal(result.warnings.length, 2);
+  assert.match(result.warnings[0], /opacity must be between 0 and 1/);
+  assert.deepEqual(result.project.scene.materials, {});
+  for (const object of Object.values(result.project.scene.objects)) {
+    assert.deepEqual(object.materials, {});
+  }
 });
 
 test("migrations run in order and keep the input unchanged", () => {

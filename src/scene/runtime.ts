@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Object3D } from "three";
+import type { MaterialTarget } from "../materials/changes";
 import type { ObjectId, Vector } from "./types";
 
 /*
@@ -48,6 +49,8 @@ type SavedCamera = { position: Vector; target: Vector };
 type ViewportApi = {
   /** Finds the visible object at a position in the browser window. */
   pick: (clientX: number, clientY: number) => ObjectId | null;
+  /** Finds the visible object and the part of its model at a position. */
+  pickPart: (clientX: number, clientY: number) => MaterialTarget | null;
   /** Finds the ground below a position in the browser window. */
   groundPoint: (clientX: number, clientY: number) => Vector | null;
   /** Moves the camera so that the objects fill the view. */

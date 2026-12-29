@@ -1,11 +1,11 @@
 import { parseAssetRecord } from "../assets/schema";
+import { parseObjectMaterials, parseSceneMaterial } from "../materials/schema";
 import { MIN_SCALE } from "../scene/matrices";
 import {
   environmentPresets,
   primitiveKinds,
   type AssetReference,
   type ClipSettings,
-  type Material,
   type MotionId,
   type SceneData,
   type SceneObject,
@@ -15,7 +15,6 @@ import type { Shot } from "../types/studio";
 import {
   anyText,
   choice,
-  color,
   date,
   fail,
   flag,
@@ -24,6 +23,7 @@ import {
   metadata,
   number,
   record,
+  SchemaError,
   text,
   vector,
 } from "./checks";
@@ -36,20 +36,16 @@ import { PROJECT_FORMAT, SCHEMA_VERSION, type Project } from "./types";
  */
 
 export type ParseResult =
-  | { ok: true; project: Project }
+  | {
+      ok: true;
+      project: Project;
+      /** Problems that were solved by leaving something out. */
+      warnings: string[];
+    }
   | { ok: false; reason: "invalid" | "unsupported"; message: string };
 
 const MAX_OBJECTS = 50_000;
 const MAX_DEPTH = 200;
-
-function material(value: unknown, path: string): Material {
-  const data = record(value, path);
-  return {
-    color: color(data.color, `${path}.color`),
-    roughness: number(data.roughness, `${path}.roughness`, 0, 1),
-    metalness: number(data.metalness, `${path}.metalness`, 0, 1),
-  };
-}
 
 function assetReference(value: unknown, path: string): AssetReference {
   const data = record(value, path);
@@ -84,8 +80,7 @@ function sceneObject(value: unknown, path: string): SceneObject {
         : null,
     asset:
       type === "model" ? assetReference(data.asset, `${path}.asset`) : null,
-    material:
-      type === "primitive" ? material(data.material, `${path}.material`) : null,
+    materials: parseObjectMaterials(data.materials, `${path}.materials`),
     motion:
       data.motion === null
         ? null
@@ -130,7 +125,43 @@ function checkHierarchy({ objects, rootIds }: SceneData) {
   if (lost) fail(`scene.objects.${lost}`, "is not connected to the scene");
 }
 
-function sceneData(value: unknown): SceneData {
+/**
+ * Reads the materials. A wrong material must not lock the user out of a whole
+ * film, so it is left out and its objects show their original material.
+ */
+function readMaterials(value: unknown, warnings: string[]) {
+  const materials: SceneData["materials"] = {};
+  const entries = Object.entries(record(value, "scene.materials"));
+  if (entries.length > MAX_OBJECTS) {
+    fail("scene.materials", "has too many materials");
+  }
+  for (const [key, item] of entries) {
+    try {
+      const path = `scene.materials.${key}`;
+      const material = parseSceneMaterial(item, path);
+      if (material.id !== key) fail(`${path}.id`, "is different");
+      materials[key] = material;
+    } catch (error) {
+      if (!(error instanceof SchemaError)) throw error;
+      warnings.push(error.message);
+    }
+  }
+  return materials;
+}
+
+/** Removes links to materials that do not exist. */
+function checkMaterials(scene: SceneData, warnings: string[]) {
+  for (const object of Object.values(scene.objects)) {
+    const kept = Object.entries(object.materials).filter(([, materialId]) =>
+      Object.hasOwn(scene.materials, String(materialId)),
+    );
+    if (kept.length === Object.keys(object.materials).length) continue;
+    warnings.push(`A material of ${object.name} is missing.`);
+    object.materials = Object.fromEntries(kept);
+  }
+}
+
+function sceneData(value: unknown, warnings: string[]): SceneData {
   const data = record(value, "scene");
   const environment = record(data.environment, "scene.environment");
   const entries = Object.entries(record(data.objects, "scene.objects"));
@@ -144,6 +175,7 @@ function sceneData(value: unknown): SceneData {
         return [key, object];
       }),
     ),
+    materials: readMaterials(data.materials, warnings),
     rootIds: list(data.rootIds, "scene.rootIds", id),
     environment: {
       preset: choice(
@@ -166,6 +198,7 @@ function sceneData(value: unknown): SceneData {
     },
   };
   checkHierarchy(scene);
+  checkMaterials(scene, warnings);
   return scene;
 }
 
@@ -183,7 +216,10 @@ function shot(value: unknown, path: string): Shot {
   };
 }
 
-function currentProject(data: Record<string, unknown>): Project {
+function currentProject(
+  data: Record<string, unknown>,
+  warnings: string[],
+): Project {
   const camera = record(data.camera, "camera");
   const timeline = record(data.timeline, "timeline");
   const shots = list(timeline.shots, "timeline.shots", shot);
@@ -199,7 +235,7 @@ function currentProject(data: Record<string, unknown>): Project {
     name: text(data.name, "name"),
     createdAt: date(data.createdAt, "createdAt"),
     modifiedAt: date(data.modifiedAt, "modifiedAt"),
-    scene: sceneData(data.scene),
+    scene: sceneData(data.scene, warnings),
     assets: list(data.assets, "assets", parseAssetRecord),
     camera: {
       view: choice(
@@ -240,7 +276,9 @@ export function parseProject(value: unknown): ParseResult {
         message: `This project uses version ${version}, but this studio only supports up to version ${SCHEMA_VERSION}. Update the studio to open it.`,
       };
     }
-    return { ok: true, project: currentProject(migrateProject(data)) };
+    const warnings: string[] = [];
+    const project = currentProject(migrateProject(data), warnings);
+    return { ok: true, project, warnings };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, reason: "invalid", message };

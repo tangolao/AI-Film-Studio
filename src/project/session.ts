@@ -1,4 +1,5 @@
 import { refreshLibrary } from "../assets/library";
+import { hasFile } from "../assets/types";
 import { createId } from "../scene/factory";
 import { storageMessage } from "../storage/database";
 import { useAssets } from "../store/useAssetStore";
@@ -97,6 +98,7 @@ function watchChanges() {
   const stopScene = useScene.subscribe((state, previous) => {
     const isChanged =
       state.objects !== previous.objects ||
+      state.materials !== previous.materials ||
       state.rootIds !== previous.rootIds ||
       state.environment !== previous.environment;
     if (isChanged) markChanged();
@@ -194,6 +196,11 @@ async function openStored(id: string): Promise<boolean> {
 
   const result = parseProject(stored.data);
   if (result.ok) {
+    if (result.warnings.length > 0) {
+      // Keep the data as it was, because the next save replaces it.
+      await storage.keepDamaged(id);
+      notify(`Some materials were damaged and left out. ${result.warnings[0]}`);
+    }
     activate(result.project, stored.saveId);
     return true;
   }
@@ -383,7 +390,7 @@ export async function openImportedProject(
   const missing = missingAssets(project);
   if (missing > 0) {
     notify(
-      `Imported ${project.name}. ${missing} of its models ${missing === 1 ? "is" : "are"} not in this browser.`,
+      `Imported ${project.name}. ${missing} of its files ${missing === 1 ? "is" : "are"} not in this browser.`,
     );
   } else {
     notify(
@@ -395,9 +402,15 @@ export async function openImportedProject(
   return true;
 }
 
-/** Counts the models of a project that have no files in the library. */
+/** Counts the models and textures that have no files in the library. */
 function missingAssets({ assets }: Project) {
   const { records } = useAssets.getState();
-  const hashes = new Set(Object.values(records).map((item) => item.fileHash));
-  return assets.filter((asset) => !hashes.has(asset.fileHash)).length;
+  const hashes = new Set(
+    Object.values(records)
+      .filter(hasFile)
+      .map((item) => item.fileHash),
+  );
+  return assets.filter(
+    (asset) => hasFile(asset) && !hashes.has(asset.fileHash),
+  ).length;
 }

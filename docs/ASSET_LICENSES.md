@@ -11,16 +11,25 @@ finished film characters.
 
 | File | Content |
 | --- | --- |
-| `cat.glb` | Cat with 18 bones, 3 face shapes, and 3 clips |
-| `person.glb` | Person with 18 bones, 4 face shapes, and 4 clips |
+| `cat-parts.glb` | Cat with 18 bones, 3 face shapes, 3 clips, and 11 materials |
+| `person-parts.glb` | Person with 18 bones, 4 face shapes, 4 clips, and 10 materials |
+| `cat.glb`, `person.glb` | The first versions with painted colors. They stay for projects that use them. |
 | `chair.glb`, `table.glb`, `sofa.glb`, `bookshelf.glb`, `lamp.glb` | Furniture |
 | `tree.glb`, `pine.glb` | Trees |
 | `living-room.glb` | Indoor environment |
 | `garden.glb` | Outdoor environment |
 
-Choose a license for them before the project becomes public or is sold.
+Choose a license for them, and for the textures below, before the project becomes
+public or is sold.
 
-## Imported models
+## Starter textures and materials
+
+`public/textures/starter/*.png` are original work of this project. The code in
+`tools/buildStarterTextures.ts` calculates every pattern. The starter materials
+are settings in `src/materials/presets.ts`. They are simple approximations. They
+do not simulate hair, light inside skin, cloth, or water.
+
+## Imported models and images
 
 The studio shows the author and license that a file contains. Check them before
 you use a model in a film. The studio cannot decide if a use is allowed.

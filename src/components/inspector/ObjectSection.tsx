@@ -5,7 +5,6 @@ import { useScene } from "../../store/useSceneStore";
 import CommandButton from "../controls/CommandButton";
 import TextField from "../controls/TextField";
 import { objectIcon, objectTypeName } from "../scene/objectIcon";
-import MaterialSection from "./MaterialSection";
 import ModelSection from "./ModelSection";
 import TransformSection from "./TransformSection";
 
@@ -66,13 +65,6 @@ export default function ObjectSection() {
           key={object.id}
           object={object}
           assetId={object.asset.id}
-          locked={locked}
-        />
-      )}
-      {object.material && (
-        <MaterialSection
-          id={object.id}
-          material={object.material}
           locked={locked}
         />
       )}

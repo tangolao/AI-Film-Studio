@@ -14,8 +14,8 @@ import type { Snapshot } from "./types";
 let nextId = 1;
 
 function currentScene(): SceneData {
-  const { objects, rootIds, environment } = useScene.getState();
-  return { objects, rootIds, environment };
+  const { objects, materials, rootIds, environment } = useScene.getState();
+  return { objects, materials, rootIds, environment };
 }
 
 function takeSnapshot(): Snapshot {

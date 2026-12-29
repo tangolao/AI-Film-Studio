@@ -3,15 +3,17 @@ import type { DragEvent } from "react";
 import { LayoutGrid, List, PackageOpen, Search, Upload } from "lucide-react";
 import {
   addStarterAssets,
+  addStarterMaterials,
   chooseModels,
   importAnyFiles,
 } from "../../assets/assetActions";
 import {
   assetCategories,
   plannedCategories,
-  type AssetCategory,
+  hasFile,
   type AssetRecord,
 } from "../../assets/types";
+import { materialGroups } from "../../materials/types";
 import { useAssets } from "../../store/useAssetStore";
 import {
   assetSorts,
@@ -23,7 +25,7 @@ import { formatSize } from "../../utils/formatSize";
 import CommandButton from "../controls/CommandButton";
 import AssetCard from "./AssetCard";
 import ImportJobs from "./ImportJobs";
-import { categoryName } from "./categories";
+import { assetKind, categoryName } from "./categories";
 
 const sortNames: Record<AssetSort, string> = {
   name: "Name",
@@ -31,24 +33,34 @@ const sortNames: Record<AssetSort, string> = {
   largest: "Largest",
 };
 
+const sizeOf = (asset: AssetRecord) => (hasFile(asset) ? asset.size : 0);
+
 const compare: Record<
   AssetSort,
   (a: AssetRecord, b: AssetRecord) => number
 > = {
   name: (a, b) => a.name.localeCompare(b.name),
   newest: (a, b) => b.createdAt.localeCompare(a.createdAt),
-  largest: (a, b) => b.size - a.size,
+  largest: (a, b) => sizeOf(b) - sizeOf(a),
 };
 
 function matches(asset: AssetRecord, search: string) {
-  const { name, category, description, fileName, tags } = asset;
-  const text = [name, category, description, fileName, ...tags]
+  const { name, description, tags } = asset;
+  const fileName = hasFile(asset) ? asset.fileName : "";
+  const text = [name, assetKind(asset), description, fileName, ...tags]
     .join(" ")
     .toLowerCase();
   return search
     .toLowerCase()
     .split(/\s+/)
     .every((word) => text.includes(word));
+}
+
+/** A category of models, a group of materials, or a type of asset. */
+function isInCategory(asset: AssetRecord, category: string) {
+  if (category === "all" || category === asset.type) return true;
+  if (asset.type === "model") return asset.category === category;
+  return asset.type === "material" && `material:${asset.group}` === category;
 }
 
 function StorageLine({ count }: { count: number }) {
@@ -66,15 +78,15 @@ function EmptyLibrary() {
     <div className="asset-empty">
       <PackageOpen size={28} aria-hidden="true" />
       <p>
-        Drop GLB or GLTF files here, or start with the simple models that come
-        with the studio.
+        Drop models or images here, or start with the simple models and
+        materials that come with the studio.
       </p>
       <button
         type="button"
         className="button primary"
         onClick={() => void chooseModels()}
       >
-        Import models
+        Import files
       </button>
       <button
         type="button"
@@ -82,6 +94,13 @@ function EmptyLibrary() {
         onClick={() => void addStarterAssets()}
       >
         Add starter models
+      </button>
+      <button
+        type="button"
+        className="button"
+        onClick={() => void addStarterMaterials()}
+      >
+        Add starter materials
       </button>
     </div>
   );
@@ -93,7 +112,7 @@ export default function AssetPanel() {
   const isImporting = useAssets((state) => state.jobs.length > 0);
   const { assetView, assetSort, setAssetView, setAssetSort } = usePreferences();
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<AssetCategory | "all">("all");
+  const [category, setCategory] = useState("all");
   const [tag, setTag] = useState("");
   const [isDropping, setDropping] = useState(false);
   const query = useDeferredValue(search);
@@ -105,13 +124,13 @@ export default function AssetPanel() {
   const shown = all
     .filter(
       (asset) =>
-        (category === "all" || asset.category === category) &&
+        isInCategory(asset, category) &&
         (activeTag === "" || asset.tags.includes(activeTag)) &&
         matches(asset, query),
     )
     .sort(compare[assetSort]);
-  const countOf = (item: AssetCategory) =>
-    all.filter((asset) => asset.category === item).length;
+  const countOf = (item: string) =>
+    all.filter((asset) => isInCategory(asset, item)).length;
 
   function handleDrag(event: DragEvent) {
     if (!event.dataTransfer.types.includes("Files")) return;
@@ -165,15 +184,31 @@ export default function AssetPanel() {
               aria-label="Category"
               value={category}
               onChange={(event) =>
-                setCategory(event.target.value as AssetCategory | "all")
+                setCategory(event.target.value)
               }
             >
               <option value="all">All categories</option>
-              {assetCategories.map((item) => (
-                <option key={item} value={item}>
-                  {categoryName(item)} ({countOf(item)})
+              <optgroup label="Models">
+                <option value="model">All models ({countOf("model")})</option>
+                {assetCategories.map((item) => (
+                  <option key={item} value={item}>
+                    {categoryName(item)} ({countOf(item)})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Materials">
+                <option value="material">
+                  All materials ({countOf("material")})
                 </option>
-              ))}
+                {materialGroups.map((item) => (
+                  <option key={item} value={`material:${item}`}>
+                    {categoryName(item)} ({countOf(`material:${item}`)})
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Images">
+                <option value="texture">Textures ({countOf("texture")})</option>
+              </optgroup>
               <optgroup label="Not available yet">
                 {plannedCategories.map((item) => (
                   <option key={item} disabled>
@@ -230,6 +265,12 @@ export default function AssetPanel() {
             </div>
           </div>
         </>
+      )}
+      {category.startsWith("material") && (
+        <div className="asset-actions">
+          <CommandButton id="assets.newMaterial" text="New material" />
+          <CommandButton id="assets.starterMaterials" text="Add starters" />
+        </div>
       )}
       <ImportJobs />
       {all.length === 0 && !isImporting && !failure && <EmptyLibrary />}

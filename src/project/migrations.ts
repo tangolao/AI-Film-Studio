@@ -1,3 +1,5 @@
+import { originalStyle } from "../materials/style";
+import { createId } from "../scene/factory";
 import { SCHEMA_VERSION } from "./types";
 
 export type RawProject = Record<string, unknown>;
@@ -21,6 +23,31 @@ export const migrations: Record<number, Migration> = {
       scene: { ...scene, objects: Object.fromEntries(objects) },
       // Version 1 could not import files, so its list was always empty.
       assets: [],
+    };
+  },
+  // Version 3 moved materials out of the objects, so objects can share them.
+  2: (project) => {
+    const scene = project.scene as {
+      objects?: Record<string, { material?: object | null }>;
+    };
+    const materials: Record<string, object> = {};
+    const objects = Object.entries(scene?.objects ?? {}).map(
+      ([id, { material, ...object }]) => {
+        if (!material) return [id, { ...object, materials: {} }];
+        const materialId = createId();
+        materials[materialId] = {
+          id: materialId,
+          name: "Material",
+          shared: false,
+          style: { ...originalStyle, values: material },
+          start: null,
+        };
+        return [id, { ...object, materials: { "material:0": materialId } }];
+      },
+    );
+    return {
+      ...project,
+      scene: { ...scene, objects: Object.fromEntries(objects), materials },
     };
   },
 };

@@ -5,6 +5,7 @@ import {
   Eye,
   FileSearch,
   Film,
+  PaintBucket,
   Pencil,
   Plus,
   Trash2,
@@ -12,12 +13,14 @@ import {
 } from "lucide-react";
 import type { DragEvent, MouseEvent } from "react";
 import {
+  applyLibraryMaterial,
+  applyLibraryTexture,
   askDeleteAsset,
   askRelinkAsset,
   askRenameAsset,
 } from "../../assets/assetActions";
 import { duplicateAsset } from "../../assets/library";
-import type { AssetRecord } from "../../assets/types";
+import { hasFile, type AssetRecord } from "../../assets/types";
 import type { MenuEntry } from "../../commands/types";
 import { addAsset } from "../../scene/actions";
 import { useAssets, useFileProblem } from "../../store/useAssetStore";
@@ -26,15 +29,29 @@ import { contextMenu, openMenuBelow } from "../../utils/contextMenu";
 import { ASSET_DRAG_TYPE } from "../../utils/droppedFiles";
 import { formatSize } from "../../utils/formatSize";
 import AssetThumbnail from "./AssetThumbnail";
-import { categoryName } from "./categories";
+import { assetKind } from "./categories";
+
+/** What the button on the card does with an asset. */
+function mainAction(asset: AssetRecord) {
+  if (asset.type === "model") {
+    return { label: "Add to scene", Icon: Plus, run: () => addAsset(asset) };
+  }
+  return {
+    label:
+      asset.type === "material" ? "Use on selection" : "Use as base color",
+    Icon: PaintBucket,
+    run: () =>
+      asset.type === "material"
+        ? applyLibraryMaterial(asset.id)
+        : applyLibraryTexture(asset),
+  };
+}
 
 function assetMenu(asset: AssetRecord, hasProblem: boolean): MenuEntry[] {
   const { id, name } = asset;
   return [
     {
-      label: "Add to scene",
-      Icon: Plus,
-      run: () => addAsset(asset),
+      ...mainAction(asset),
       isDisabled: () => hasProblem,
     },
     {
@@ -67,7 +84,9 @@ function assetMenu(asset: AssetRecord, hasProblem: boolean): MenuEntry[] {
 }
 
 export default function AssetCard({ asset }: { asset: AssetRecord }) {
-  const { id, name, category, size, model } = asset;
+  const { id, name } = asset;
+  const model = asset.type === "model" ? asset.model : null;
+  const action = mainAction(asset);
   const problem = useFileProblem(asset);
   const menu = assetMenu(asset, problem !== undefined);
   const open = () => useAssets.getState().setOpen(id);
@@ -88,8 +107,8 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
       <div className="asset-picture" aria-hidden="true" onClick={open}>
         <AssetThumbnail asset={asset} />
         <span className="asset-badges">
-          {model.clips.length > 0 && <Film size={12} />}
-          {model.skeletons.length > 0 && <Bone size={12} />}
+          {!!model?.clips.length && <Film size={12} />}
+          {!!model?.skeletons.length && <Bone size={12} />}
         </span>
       </div>
       <div className="asset-text">
@@ -103,9 +122,11 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
           </span>
         ) : (
           <span>
-            {categoryName(category)}
-            <span className="asset-size">, {formatSize(size)}</span>
-            {model.clips.length > 0 && (
+            {assetKind(asset)}
+            {hasFile(asset) && (
+              <span className="asset-size">, {formatSize(asset.size)}</span>
+            )}
+            {!!model?.clips.length && (
               <span className="visually-hidden">, animated</span>
             )}
           </span>
@@ -126,11 +147,11 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
           <button
             type="button"
             className="row-button"
-            aria-label={`Add ${name} to the scene`}
-            data-tooltip="Add to scene"
-            onClick={() => addAsset(asset)}
+            aria-label={`${action.label}: ${name}`}
+            data-tooltip={action.label}
+            onClick={() => void action.run()}
           >
-            <Plus size={15} aria-hidden="true" />
+            <action.Icon size={15} aria-hidden="true" />
           </button>
         )}
         <button

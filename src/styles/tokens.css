@@ -39,6 +39,11 @@
   --overlay-accent: #ffb062;
   --overlay-focus: #74bfff;
 
+  /* Backgrounds that the user can choose behind a preview. */
+  --preview-dark: #17181a;
+  --preview-light: #e9eaec;
+  --preview-checks: #c3c6ca;
+
   /* The filled accent works on both light and dark surfaces. */
   --studio-accent: #ffb062;
   --studio-accent-hover: #ffc183;

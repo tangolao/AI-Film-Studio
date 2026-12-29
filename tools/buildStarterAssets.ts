@@ -38,8 +38,10 @@ const models: Record<
   string,
   () => Object3D | { scene: Object3D; clips: AnimationClip[] }
 > = {
-  cat: buildCat,
-  person: buildPerson,
+  // The first versions, cat.glb and person.glb, had one material for the whole
+  // body. They stay in the folder, because projects can use them.
+  "cat-parts": buildCat,
+  "person-parts": buildPerson,
   chair: objects.buildChair,
   table: objects.buildTable,
   sofa: objects.buildSofa,

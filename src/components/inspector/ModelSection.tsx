@@ -11,7 +11,8 @@ type Props = { object: SceneObject; assetId: string; locked: boolean };
 
 /** Shows which library asset an object uses, and the clip that it plays. */
 export default function ModelSection({ object, assetId, locked }: Props) {
-  const asset = useAsset(assetId);
+  const found = useAsset(assetId);
+  const asset = found?.type === "model" ? found : undefined;
   const problem = useFileProblem(asset);
   const { id, animation, transform } = object;
 

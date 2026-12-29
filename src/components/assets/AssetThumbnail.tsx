@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { loadThumbnail } from "../../assets/library";
 import type { AssetRecord } from "../../assets/types";
-import { categoryIcons } from "./categories";
+import { assetIcon } from "./categories";
 
 /** The preview picture of an asset, or an icon when there is none. */
 export default function AssetThumbnail({ asset }: { asset: AssetRecord }) {
-  const { id, hasThumbnail, modifiedAt, category } = asset;
+  const { id, hasThumbnail, modifiedAt } = asset;
   const [url, setUrl] = useState<string | null>(null);
-  const Icon = categoryIcons[category];
+  const Icon = assetIcon(asset);
 
   useEffect(() => {
     if (!hasThumbnail) return;

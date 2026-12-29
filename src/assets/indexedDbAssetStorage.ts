@@ -1,9 +1,9 @@
 import type { Backup, StoredProject } from "../project/storage";
 import { result, runTransaction } from "../storage/database";
-import { assetIdsInProject } from "./references";
+import { assetIdsInProject, textureIdsInStyle } from "./references";
 import { parseAssetRecord } from "./schema";
 import { AssetInUseError, type AssetStorage } from "./storage";
-import type { AssetBundle } from "./types";
+import { hasFile, type AssetBundle } from "./types";
 
 type StoredFile = AssetBundle & { hash: string };
 
@@ -27,6 +27,15 @@ async function usersOf(transaction: IDBTransaction, id: string) {
   for (const { data } of backups) {
     if (assetIdsInProject(data).has(id)) {
       users.add(`a backup of ${projectName(data)}`);
+    }
+  }
+  // Materials in the library also need their textures.
+  const assets = await result<{ name?: unknown; style?: unknown }[]>(
+    transaction.objectStore("assets").getAll(),
+  );
+  for (const asset of assets) {
+    if (textureIdsInStyle(asset.style).includes(id)) {
+      users.add(`the material ${String(asset.name)}`);
     }
   }
   return [...users];
@@ -55,7 +64,7 @@ export function createIndexedDbAssetStorage(): AssetStorage {
         "readwrite",
         async (transaction) => {
           transaction.objectStore("assets").put(asset);
-          if (bundle) {
+          if (bundle && hasFile(asset)) {
             const file: StoredFile = { hash: asset.fileHash, ...bundle };
             transaction.objectStore("assetFiles").put(file);
           }

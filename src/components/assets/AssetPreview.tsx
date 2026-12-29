@@ -9,7 +9,7 @@ import {
   type LoadedModel,
 } from "../../assets/modelLoader";
 import { AssetFileError } from "../../assets/storage";
-import type { AssetRecord } from "../../assets/types";
+import type { ModelAsset } from "../../assets/types";
 import { storageMessage } from "../../storage/database";
 import { useAssets, useFileProblem } from "../../store/useAssetStore";
 import { useUi } from "../../store/useUiStore";
@@ -21,7 +21,7 @@ import PreviewScene, {
 import { previewLights, type PreviewLight } from "./previewLights";
 
 /** Loads a separate copy, so the preview cannot change models in the scene. */
-function usePreviewModel({ fileHash }: AssetRecord, hasProblem: boolean) {
+function usePreviewModel({ fileHash }: ModelAsset, hasProblem: boolean) {
   const [model, setModel] = useState<LoadedModel | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +55,7 @@ function usePreviewModel({ fileHash }: AssetRecord, hasProblem: boolean) {
   return { model, error };
 }
 
-export default function AssetPreview({ asset }: { asset: AssetRecord }) {
+export default function AssetPreview({ asset }: { asset: ModelAsset }) {
   const { clips } = asset.model;
   const problem = useFileProblem(asset);
   const { model, error } = usePreviewModel(asset, problem !== undefined);

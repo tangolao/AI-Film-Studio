@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AssetId, AssetRecord } from "../assets/types";
+import { hasFile, type AssetId, type AssetRecord } from "../assets/types";
 import { useProject } from "./useProjectStore";
 
 export type FileProblem = "missing" | "damaged";
@@ -68,6 +68,6 @@ export function useAsset(id: AssetId | null): AssetRecord | undefined {
 
 export function useFileProblem(asset?: AssetRecord): FileProblem | undefined {
   return useAssets((state) =>
-    asset ? state.problems[asset.fileHash] : undefined,
+    asset && hasFile(asset) ? state.problems[asset.fileHash] : undefined,
   );
 }

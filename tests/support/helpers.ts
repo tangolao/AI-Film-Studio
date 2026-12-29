@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assetIdsInProject } from "../../src/assets/references";
+import { importFiles } from "../../src/assets/library";
+import {
+  assetIdsInProject,
+  textureIdsInStyle,
+} from "../../src/assets/references";
 import { AssetInUseError, type AssetStorage } from "../../src/assets/storage";
-import type { AssetBundle, AssetRecord } from "../../src/assets/types";
+import {
+  hasFile,
+  type AssetBundle,
+  type AssetRecord,
+  type ModelAsset,
+} from "../../src/assets/types";
 import { clearHistory } from "../../src/history/history";
 import {
   ConflictError,
@@ -136,7 +145,7 @@ export class MemoryAssetStorage implements AssetStorage {
   save: AssetStorage["save"] = async (asset, bundle, thumbnail) => {
     if (this.failure) throw this.failure;
     this.records.set(asset.id, structuredClone(asset));
-    if (bundle) this.files.set(asset.fileHash, bundle);
+    if (bundle && hasFile(asset)) this.files.set(asset.fileHash, bundle);
     if (thumbnail) this.thumbnails.set(asset.id, thumbnail);
   };
 
@@ -148,14 +157,31 @@ export class MemoryAssetStorage implements AssetStorage {
     if (stored.some((data) => assetIdsInProject(data).has(id))) {
       throw new AssetInUseError(["a saved project"]);
     }
-    const hash = this.records.get(id)?.fileHash;
+    const user = [...this.records.values()].find(
+      (item) =>
+        item.type === "material" && textureIdsInStyle(item.style).includes(id),
+    );
+    if (user) throw new AssetInUseError([`the material ${user.name}`]);
+
+    const hashOf = (item?: AssetRecord) =>
+      item && hasFile(item) ? item.fileHash : null;
+    const hash = hashOf(this.records.get(id));
     this.records.delete(id);
     this.thumbnails.delete(id);
     const isShared = [...this.records.values()].some(
-      (item) => item.fileHash === hash,
+      (item) => hashOf(item) === hash,
     );
     if (hash && !isShared) this.files.delete(hash);
   };
+}
+
+/** Reads one of the starter images. */
+export function textureFile(name: string) {
+  const file = new URL(
+    `../../public/textures/starter/${name}`,
+    import.meta.url,
+  );
+  return { path: name, data: new Blob([readFileSync(file)]) };
 }
 
 /** Reads one of the starter models as if the user chose it. */
@@ -165,4 +191,11 @@ export function starterFile(name: string) {
     import.meta.url,
   );
   return { path: name, data: new Blob([readFileSync(file)]) };
+}
+
+export async function importModel(name: string): Promise<ModelAsset> {
+  const { added } = await importFiles([starterFile(name)]);
+  const [asset] = added;
+  assert.ok(asset?.type === "model");
+  return asset;
 }

@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "test": "node --import ./tests/support/setup.mjs --test \"tests/*.test.ts\"",
     "preview": "vite preview",
-    "starter": "node --import ./tests/support/setup.mjs tools/buildStarterAssets.ts"
+    "starter": "node --import ./tests/support/setup.mjs tools/buildStarterAssets.ts && node --import ./tests/support/setup.mjs tools/buildStarterTextures.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

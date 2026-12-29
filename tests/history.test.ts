@@ -23,7 +23,6 @@ import {
   selectedIds,
   setEnvironment,
   setLocked,
-  setMaterial,
   setTransforms,
   setTransformValue,
   setVisible,
@@ -33,6 +32,7 @@ import type { Transform } from "../src/scene/types";
 import { useEditor } from "../src/store/useEditorStore";
 import { useHistory } from "../src/store/useHistoryStore";
 import { usePlayback } from "../src/store/usePlaybackStore";
+import { setMaterialValues } from "../src/materials/actions";
 import { useScene } from "../src/store/useSceneStore";
 import { assertValidTree, objectNamed, resetScene } from "./support/helpers";
 
@@ -57,6 +57,11 @@ beforeEach(() => {
   resetScene();
 });
 
+const shapePart = (objectId: string) => ({
+  objectId,
+  part: "material:0" as const,
+});
+
 test("every scene edit can be undone and redone", () => {
   addPrimitive("cube");
   addPrimitive("sphere");
@@ -78,7 +83,7 @@ test("every scene edit can be undone and redone", () => {
         ]),
       ),
     "reset transform": () => resetTransforms(),
-    material: () => setMaterial(cube, { color: "#ff0000" }),
+    material: () => setMaterialValues(shapePart(cube), null, { color: "#ff0000" }),
     hide: () => setVisible([cube], false),
     lock: () => setLocked([sphere], true),
     unlock: () => setLocked([sphere], false),
@@ -179,17 +184,17 @@ test("quick changes to one value join, slow ones do not", () => {
   mock.timers.enable({ apis: ["Date"], now: 1000 });
   addPrimitive("cube");
   const id = activeId() as string;
-  setMaterial(id, { roughness: 0.1 });
+  setMaterialValues(shapePart(id), null, { roughness: 0.1 });
   mock.timers.tick(500);
-  setMaterial(id, { roughness: 0.2 });
+  setMaterialValues(shapePart(id), null, { roughness: 0.2 });
   mock.timers.tick(500);
-  setMaterial(id, { roughness: 0.3 });
+  setMaterialValues(shapePart(id), null, { roughness: 0.3 });
   assert.equal(labels().length, 2);
   // Another value is another step.
-  setMaterial(id, { metalness: 0.5 });
+  setMaterialValues(shapePart(id), null, { metalness: 0.5 });
   assert.equal(labels().length, 3);
   mock.timers.tick(5000);
-  setMaterial(id, { metalness: 0.6 });
+  setMaterialValues(shapePart(id), null, { metalness: 0.6 });
   assert.equal(labels().length, 4);
 });
 

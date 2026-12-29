@@ -31,7 +31,11 @@ export type SnapSettings = {
   scale: number;
 };
 
+export const inspectorTabs = ["object", "material"] as const;
+export type InspectorTab = (typeof inspectorTabs)[number];
+
 type EditorStore = {
+  inspectorTab: InspectorTab;
   /** The last item is the active object, which the inspector shows. */
   selectedIds: ObjectId[];
   renamingId: ObjectId | null;
@@ -53,6 +57,7 @@ type EditorStore = {
 
 // Editor state is about how the user works, not about what is in the scene.
 export const useEditor = create<EditorStore>((set) => ({
+  inspectorTab: "object",
   selectedIds: [],
   renamingId: null,
   closedIds: [],

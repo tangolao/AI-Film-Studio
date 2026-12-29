@@ -459,7 +459,14 @@
 }
 
 .studio-inspector > h2 {
-  padding: var(--space-lg) var(--space-lg) var(--space-md);
+  padding: var(--space-lg) var(--space-lg) var(--space-xs);
+}
+
+.studio-inspector > .tabs {
+  justify-content: start;
+  gap: var(--space-md);
+  max-width: none;
+  padding: 0 var(--space-md) var(--space-sm);
 }
 
 .inspector-section {
