@@ -20,6 +20,7 @@ import {
   starterTextures,
   type StarterTexture,
 } from "../materials/presets";
+import { LARGE_HDRI_WIDTH } from "../lighting/hdri";
 import { primitiveParts } from "../materials/primitives";
 import {
   blankStyle,
@@ -41,7 +42,6 @@ import { isLargeTexture } from "./imageFile";
 import {
   createMaterialAsset,
   deleteAsset,
-  importBundles,
   importFiles,
   importTextures,
   relinkAsset,
@@ -52,16 +52,16 @@ import { acquireModel, releaseModel } from "./modelCache";
 import {
   starterAssets,
   starterAuthor,
-  starterLicense,
   starterTextureLicense,
 } from "./starter/catalog";
+import { importStarterModels, loadPublicFile } from "./starterFiles";
 import { renderMaterialThumbnail } from "./thumbnail";
-import type { AssetId, TextureAsset } from "./types";
+import type { AssetId, AssetRecord, HdriAsset, TextureAsset } from "./types";
 
 /* Library actions with questions and messages for the user. */
 
 const MODEL_FILES =
-  ".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.avif,model/gltf-binary,model/gltf+json";
+  ".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.avif,.hdr,.exr,model/gltf-binary,model/gltf+json";
 
 function notify(text: string) {
   useUi.getState().notify(text);
@@ -91,7 +91,9 @@ function describeResult({ added, existing, failed }: ImportResult) {
     (item) => item.type === "model" && item.model.missingFiles.length > 0,
   );
   const large = added.filter(
-    (item) => item.type === "texture" && isLargeTexture(item.texture),
+    (item) =>
+      (item.type === "texture" && isLargeTexture(item.texture)) ||
+      (item.type === "hdri" && item.texture.width > LARGE_HDRI_WIDTH),
   );
   if (large.length > 0) {
     parts.push(
@@ -113,7 +115,7 @@ function describeResult({ added, existing, failed }: ImportResult) {
 export async function importAnyFiles(files: ImportFile[], place?: Vector) {
   if (files.length === 0) return;
   const canImport = files.some(({ path }) =>
-    /\.(glb|gltf|png|jpe?g|webp)$/i.test(path),
+    /\.(glb|gltf|png|jpe?g|webp|hdr|exr)$/i.test(path),
   );
   const [first] = files;
   if (!canImport && isProjectFile(first.path)) {
@@ -121,7 +123,7 @@ export async function importAnyFiles(files: ImportFile[], place?: Vector) {
     return;
   }
   if (!canImport) {
-    notify("Choose a GLB or GLTF model, or a PNG, JPEG, or WebP image.");
+    notify("Choose a GLB or GLTF model, a PNG, JPEG, or WebP image, or an HDR or EXR environment.");
     return;
   }
 
@@ -153,6 +155,17 @@ export async function chooseTexture(): Promise<TextureAsset | null> {
   const asset = result.added[0] ?? result.existing[0];
   if (result.failed > 0) showLibrary();
   return asset?.type === "texture" ? asset : null;
+}
+
+/** Lets the user choose an HDR image for the light around the scene. */
+export async function chooseHdri(): Promise<HdriAsset | null> {
+  const files = toImportFiles(await chooseFiles(".hdr,.exr"));
+  if (files.length === 0) return null;
+  const result = await importFiles(files);
+  notify(describeResult(result));
+  const asset = result.added[0] ?? result.existing[0];
+  if (result.failed > 0) showLibrary();
+  return asset?.type === "hdri" ? asset : null;
 }
 
 /* Materials */
@@ -328,37 +341,11 @@ export async function addStarterMaterials() {
   }
 }
 
-async function loadPublicFile(path: string): Promise<Blob> {
-  const response = await fetch(`${import.meta.env.BASE_URL}${path}`);
-  if (!response.ok) throw new Error(`${path} was not found.`);
-  return response.blob();
-}
-
 /** Imports the models that come with the studio, through the normal import. */
 export async function addStarterAssets() {
   showLibrary();
   try {
-    const bundles = await Promise.all(
-      starterAssets.map(async ({ file, ...details }) => {
-        const data = await loadPublicFile(`models/starter/${file}`);
-        return {
-          bundle: {
-            main: file,
-            files: [{ path: file, data }],
-          },
-          details: {
-            ...details,
-            source: {
-              origin: "starter" as const,
-              author: starterAuthor,
-              license: starterLicense,
-              url: "",
-            },
-          },
-        };
-      }),
-    );
-    notify(describeResult(await importBundles(bundles)));
+    notify(describeResult(await importStarterModels(starterAssets)));
   } catch (error) {
     notify(`The starter models could not be loaded. ${storageMessage(error)}`);
   }
@@ -384,13 +371,30 @@ export async function saveDetails(...change: Parameters<typeof updateAsset>) {
   }
 }
 
+const typeNames: Record<AssetRecord["type"], string> = {
+  model: "model",
+  texture: "texture",
+  material: "material",
+  hdri: "HDR image",
+  lighting: "lighting",
+};
+
+const fileNote = "Your original file on the computer stays.";
+const deleteNotes: Record<AssetRecord["type"], string> = {
+  model: fileNote,
+  texture: fileNote,
+  hdri: fileNote,
+  material: "Objects that already use it keep their copy.",
+  lighting: "Scenes that already use it keep their lights.",
+};
+
 export async function askDeleteAsset(id: AssetId) {
   const asset = useAssets.getState().records[id];
   if (!asset) return;
   const { ask } = useUi.getState();
   const answer = await ask({
     title: `Delete ${asset.name}?`,
-    text: `This deletes the ${asset.type} from the library in this browser. You cannot undo it. ${asset.type === "material" ? "Objects that already use it keep their copy." : "Your original file on the computer stays."}`,
+    text: `This deletes the ${typeNames[asset.type]} from the library in this browser. You cannot undo it. ${deleteNotes[asset.type]}`,
     actions: [{ id: "delete", label: "Delete asset", isDanger: true }],
   });
   if (answer?.action !== "delete") return;

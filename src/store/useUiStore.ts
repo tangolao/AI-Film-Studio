@@ -29,6 +29,8 @@ export type ProjectDialog = "browser" | "new";
 type UiStore = {
   menu: OpenMenu | null;
   shortcutsOpen: boolean;
+  /** The dialog with lighting presets. */
+  lightingOpen: boolean;
   projectDialog: ProjectDialog | null;
   question: { content: Question; answer: (value: Answer | null) => void } | null;
   fullscreen: boolean;
@@ -36,6 +38,7 @@ type UiStore = {
   openMenu: (menu: OpenMenu) => void;
   closeMenu: () => void;
   setShortcutsOpen: (open: boolean) => void;
+  setLightingOpen: (open: boolean) => void;
   setProjectDialog: (dialog: ProjectDialog | null) => void;
   /** Shows a question. The result is null when the user cancels. */
   ask: (content: Question) => Promise<Answer | null>;
@@ -48,6 +51,7 @@ type UiStore = {
 export const useUi = create<UiStore>((set, get) => ({
   menu: null,
   shortcutsOpen: false,
+  lightingOpen: false,
   projectDialog: null,
   question: null,
   fullscreen: false,
@@ -55,6 +59,7 @@ export const useUi = create<UiStore>((set, get) => ({
   openMenu: (menu) => set({ menu }),
   closeMenu: () => set({ menu: null }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+  setLightingOpen: (lightingOpen) => set({ lightingOpen }),
   setProjectDialog: (projectDialog) => set({ projectDialog }),
   ask: (content) =>
     new Promise((resolve) => {

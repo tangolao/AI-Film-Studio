@@ -1,5 +1,8 @@
+import { riverWorld, studioWorld } from "../lighting/values";
 import { originalStyle } from "../materials/style";
+import { defaultRender } from "../rendering/settings";
 import { createId } from "../scene/factory";
+import { viewpointFlight } from "../types/studio";
 import { SCHEMA_VERSION } from "./types";
 
 export type RawProject = Record<string, unknown>;
@@ -48,6 +51,75 @@ export const migrations: Record<number, Migration> = {
     return {
       ...project,
       scene: { ...scene, objects: Object.fromEntries(objects), materials },
+    };
+  },
+  // Version 4 added lights, shadows, the world settings, and render settings.
+  // Old projects start without shadows and reflections, so they look the same.
+  3: (project) => {
+    const scene = project.scene as {
+      objects?: Record<string, object>;
+      environment?: { preset?: unknown; sunlight?: unknown; altitude?: unknown };
+    };
+    const { preset, sunlight, altitude } = scene?.environment ?? {};
+    const world = preset === "river" ? riverWorld : studioWorld;
+    const objects = Object.entries(scene?.objects ?? {}).map(([id, object]) => [
+      id,
+      { ...object, light: null, castShadow: true, receiveShadow: true },
+    ]);
+    return {
+      ...project,
+      scene: {
+        ...scene,
+        objects: Object.fromEntries(objects),
+        environment: {
+          ...world,
+          sun: { ...world.sun, intensity: sunlight ?? 3 },
+          preset,
+          altitude,
+        },
+        render: defaultRender,
+      },
+    };
+  },
+  // Version 5 added cinematic cameras. The shots moved into the scene, and keep
+  // their place and their flight of 1.8 seconds.
+  4: (project) => {
+    const scene = project.scene as {
+      objects?: Record<string, object>;
+      render?: object;
+    };
+    const { shots, ...timeline } = project.timeline as { shots?: unknown };
+    const camera = project.camera as object;
+    return {
+      ...project,
+      scene: {
+        ...scene,
+        objects: Object.fromEntries(
+          Object.entries(scene?.objects ?? {}).map(([id, object]) => [
+            id,
+            { ...object, camera: null },
+          ]),
+        ),
+        render: {
+          ...scene?.render,
+          exportSource: "view",
+          exportRatio: null,
+          exportCustom: { width: 1920, height: 1080 },
+        },
+        film: {
+          activeCameraId: null,
+          shots: Array.isArray(shots)
+            ? shots.map(({ camera: viewpoint, ...shot }) => ({
+                ...shot,
+                cameraId: null,
+                viewpoint,
+                transition: viewpointFlight,
+              }))
+            : shots,
+        },
+      },
+      timeline,
+      camera: { ...camera, cameraId: null },
     };
   },
 };

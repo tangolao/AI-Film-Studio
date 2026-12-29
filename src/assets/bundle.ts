@@ -48,6 +48,8 @@ export type ImportFile = { path: string; data: Blob };
 
 export const isImagePath = (path: string) => /\.(png|jpe?g|webp)$/i.test(path);
 
+export const isHdriPath = (path: string) => /\.(hdr|exr)$/i.test(path);
+
 const isModel = (path: string) => /\.(glb|gltf)$/i.test(path);
 
 /**

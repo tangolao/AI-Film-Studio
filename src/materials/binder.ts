@@ -1,6 +1,8 @@
 import type { Material, Mesh, Object3D } from "three";
 import { materialsOf } from "../assets/modelLoader";
 import { AssetFileError } from "../assets/storage";
+import { applyShadowFlags } from "../lighting/shadows";
+import { refreshShadows } from "../lighting/shadowUpdates";
 import type { SceneData } from "../scene/types";
 import { findAsset, useAssets } from "../store/useAssetStore";
 import { useScene } from "../store/useSceneStore";
@@ -96,6 +98,11 @@ export function bindMaterials(
       });
       mesh.material = Array.isArray(mesh.material) ? next : next[0];
     });
+    applyShadowFlags(
+      meshes,
+      objects[objectId]?.castShadow ?? true,
+      objects[objectId]?.receiveShadow ?? true,
+    );
 
     for (const [key, { material }] of live) {
       if (used.has(key)) continue;
@@ -105,11 +112,14 @@ export function bindMaterials(
   }
 
   update(useScene.getState());
+  refreshShadows();
   const stopScene = useScene.subscribe((state, previous) => {
+    const [next, last] = [state.objects[objectId], previous.objects[objectId]];
     const isChanged =
       state.materials !== previous.materials ||
-      state.objects[objectId]?.materials !==
-        previous.objects[objectId]?.materials;
+      next?.materials !== last?.materials ||
+      next?.castShadow !== last?.castShadow ||
+      next?.receiveShadow !== last?.receiveShadow;
     if (isChanged) update(state);
   });
   // A texture can appear later, for example after the user found its file.
@@ -132,5 +142,6 @@ export function bindMaterials(
     for (const { material } of live.values()) material.dispose();
     live.clear();
     boundObjects.delete(root);
+    refreshShadows();
   };
 }

@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { importFiles } from "../../src/assets/library";
-import {
-  assetIdsInProject,
-  textureIdsInStyle,
-} from "../../src/assets/references";
+import { assetIdsInAsset, assetIdsInProject } from "../../src/assets/references";
 import { AssetInUseError, type AssetStorage } from "../../src/assets/storage";
 import {
   hasFile,
@@ -21,7 +18,7 @@ import {
   type ProjectStorage,
   type StoredProject,
 } from "../../src/project/storage";
-import type { ProjectInfo } from "../../src/project/types";
+import type { Project, ProjectInfo } from "../../src/project/types";
 import { createRiverRunScene } from "../../src/scene/factory";
 import type { SceneData } from "../../src/scene/types";
 import { useEditor } from "../../src/store/useEditorStore";
@@ -158,10 +155,9 @@ export class MemoryAssetStorage implements AssetStorage {
       throw new AssetInUseError(["a saved project"]);
     }
     const user = [...this.records.values()].find(
-      (item) =>
-        item.type === "material" && textureIdsInStyle(item.style).includes(id),
+      (item) => assetIdsInAsset(item).includes(id),
     );
-    if (user) throw new AssetInUseError([`the material ${user.name}`]);
+    if (user) throw new AssetInUseError([`the ${user.type} ${user.name}`]);
 
     const hashOf = (item?: AssetRecord) =>
       item && hasFile(item) ? item.fileHash : null;
@@ -173,6 +169,16 @@ export class MemoryAssetStorage implements AssetStorage {
     );
     if (hash && !isShared) this.files.delete(hash);
   };
+}
+
+/** Makes a small HDR image with a bright spot. */
+export function hdrFile(name: string, width = 16, height = 8) {
+  const header = `#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${height} +X ${width}\n`;
+  const pixels = new Uint8Array(width * height * 4);
+  for (let index = 0; index < pixels.length; index += 4) {
+    pixels.set(index === 64 ? [255, 240, 200, 138] : [90, 120, 180, 128], index);
+  }
+  return { path: name, data: new Blob([header, pixels]) };
 }
 
 /** Reads one of the starter images. */
@@ -194,8 +200,44 @@ export function starterFile(name: string) {
 }
 
 export async function importModel(name: string): Promise<ModelAsset> {
-  const { added } = await importFiles([starterFile(name)]);
-  const [asset] = added;
+  const { added, existing } = await importFiles([starterFile(name)]);
+  const [asset] = [...added, ...existing];
   assert.ok(asset?.type === "model");
   return asset;
+}
+
+/** Turns a new project into the shape of version 4, before cameras. */
+export function toVersion4(project: Project) {
+  const { film, render, ...scene } = structuredClone(project.scene);
+  const { cameraId: _, ...camera } = project.camera;
+  const {
+    exportSource: _source,
+    exportRatio: _ratio,
+    exportCustom: _custom,
+    ...oldRender
+  } = render;
+  return {
+    ...structuredClone(project),
+    schemaVersion: 4,
+    camera,
+    scene: {
+      ...scene,
+      render: oldRender,
+      objects: Object.fromEntries(
+        Object.entries(scene.objects).map(([id, { camera: data, ...object }]) => {
+          assert.equal(data, null);
+          return [id, object];
+        }),
+      ),
+    },
+    timeline: {
+      ...project.timeline,
+      shots: film.shots.map(({ id, name, duration, viewpoint }) => ({
+        id,
+        name,
+        duration,
+        camera: viewpoint,
+      })),
+    },
+  };
 }

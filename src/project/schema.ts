@@ -1,17 +1,28 @@
 import { parseAssetRecord } from "../assets/schema";
+import { canTarget } from "../cinema/changes";
+import { parseCamera, parseFilm } from "../cinema/schema";
+import { createCameraData } from "../cinema/values";
+import { parseLight, parseTransform, parseWorld } from "../lighting/schema";
+import { lightTypes } from "../lighting/types";
+import {
+  createLightSettings,
+  riverWorld,
+  studioWorld,
+} from "../lighting/values";
 import { parseObjectMaterials, parseSceneMaterial } from "../materials/schema";
-import { MIN_SCALE } from "../scene/matrices";
+import { parseRender } from "../rendering/schema";
+import { defaultRender } from "../rendering/settings";
 import {
   environmentPresets,
   primitiveKinds,
   type AssetReference,
   type ClipSettings,
+  type EnvironmentSettings,
   type MotionId,
   type SceneData,
   type SceneObject,
 } from "../scene/types";
 import { orthographicViews } from "../store/useEditorStore";
-import type { Shot } from "../types/studio";
 import {
   anyText,
   choice,
@@ -64,10 +75,59 @@ function clipSettings(value: unknown, path: string): ClipSettings {
   };
 }
 
-function sceneObject(value: unknown, path: string): SceneObject {
+/**
+ * Reads settings that have good start values. Wrong data must not lock the user
+ * out of a whole film, so the start values replace it.
+ */
+function readOr<T>(read: () => T, fallback: () => T, warnings: string[]): T {
+  try {
+    return read();
+  } catch (error) {
+    if (!(error instanceof SchemaError)) throw error;
+    warnings.push(error.message);
+    return fallback();
+  }
+}
+
+/** Keeps at least the type of a light with wrong settings. */
+function lightSettings(value: unknown, path: string, warnings: string[]) {
+  return readOr(
+    () => parseLight(value, path),
+    () => {
+      const type = (value as { type?: unknown } | null)?.type;
+      return createLightSettings(
+        lightTypes.find((item) => item === type) ?? "point",
+      );
+    },
+    warnings,
+  );
+}
+
+function environmentSettings(
+  value: unknown,
+  path: string,
+  warnings: string[],
+): EnvironmentSettings {
   const data = record(value, path);
-  const type = choice(data.type, ["primitive", "group", "model"], `${path}.type`);
-  const transform = record(data.transform, `${path}.transform`);
+  const preset = choice(data.preset, environmentPresets, `${path}.preset`);
+  return {
+    ...readOr(
+      () => parseWorld(data, path),
+      () => (preset === "river" ? riverWorld : studioWorld),
+      warnings,
+    ),
+    preset,
+    altitude: number(data.altitude, `${path}.altitude`, -1000, 1000),
+  };
+}
+
+function sceneObject(
+  value: unknown,
+  path: string,
+  warnings: string[],
+): SceneObject {
+  const data = record(value, path);
+  const type = choice(data.type, ["primitive", "group", "model", "light", "camera"], `${path}.type`);
   const parentId = data.parentId;
 
   return {
@@ -81,6 +141,20 @@ function sceneObject(value: unknown, path: string): SceneObject {
     asset:
       type === "model" ? assetReference(data.asset, `${path}.asset`) : null,
     materials: parseObjectMaterials(data.materials, `${path}.materials`),
+    light:
+      type === "light"
+        ? lightSettings(data.light, `${path}.light`, warnings)
+        : null,
+    camera:
+      type === "camera"
+        ? readOr(
+            () => parseCamera(data.camera, `${path}.camera`),
+            createCameraData,
+            warnings,
+          )
+        : null,
+    castShadow: flag(data.castShadow, `${path}.castShadow`),
+    receiveShadow: flag(data.receiveShadow, `${path}.receiveShadow`),
     motion:
       data.motion === null
         ? null
@@ -89,11 +163,7 @@ function sceneObject(value: unknown, path: string): SceneObject {
       data.animation === null
         ? null
         : clipSettings(data.animation, `${path}.animation`),
-    transform: {
-      position: vector(transform.position, `${path}.transform.position`),
-      rotation: vector(transform.rotation, `${path}.transform.rotation`),
-      scale: vector(transform.scale, `${path}.transform.scale`, MIN_SCALE),
-    },
+    transform: parseTransform(data.transform, `${path}.transform`),
     visible: flag(data.visible, `${path}.visible`),
     locked: flag(data.locked, `${path}.locked`),
     parentId: parentId === null ? null : id(parentId, `${path}.parentId`),
@@ -161,59 +231,69 @@ function checkMaterials(scene: SceneData, warnings: string[]) {
   }
 }
 
+/** Removes links to objects and cameras that are missing or not possible. */
+function checkCameras(scene: SceneData, warnings: string[]) {
+  const isCamera = (cameraId: string | null) =>
+    !!cameraId &&
+    Object.hasOwn(scene.objects, cameraId) &&
+    scene.objects[cameraId].camera !== null;
+
+  for (const { id: cameraId, name, camera } of Object.values(scene.objects)) {
+    if (!camera) continue;
+    const { target, focus } = camera;
+    const canUse = (objectId: string) =>
+      Object.hasOwn(scene.objects, objectId) &&
+      canTarget(scene, cameraId, objectId);
+    if (target.type === "object" && !canUse(target.objectId)) {
+      warnings.push(`The target of ${name} is missing.`);
+      camera.target = { type: "none" };
+      camera.follow = false;
+    }
+    if (focus.mode === "object" && !canUse(focus.objectId)) {
+      warnings.push(`The focus object of ${name} is missing.`);
+      camera.focus = { mode: "manual" };
+    }
+  }
+  const { film } = scene;
+  for (const shot of film.shots) {
+    if (shot.cameraId === null || isCamera(shot.cameraId)) continue;
+    warnings.push(`The camera of ${shot.name} is missing.`);
+    shot.cameraId = null;
+  }
+  if (!isCamera(film.activeCameraId)) film.activeCameraId = null;
+}
+
 function sceneData(value: unknown, warnings: string[]): SceneData {
   const data = record(value, "scene");
-  const environment = record(data.environment, "scene.environment");
   const entries = Object.entries(record(data.objects, "scene.objects"));
   if (entries.length > MAX_OBJECTS) fail("scene.objects", "has too many objects");
 
   const scene: SceneData = {
     objects: Object.fromEntries(
       entries.map(([key, item]) => {
-        const object = sceneObject(item, `scene.objects.${key}`);
+        const object = sceneObject(item, `scene.objects.${key}`, warnings);
         if (object.id !== key) fail(`scene.objects.${key}.id`, "is different");
         return [key, object];
       }),
     ),
     materials: readMaterials(data.materials, warnings),
     rootIds: list(data.rootIds, "scene.rootIds", id),
-    environment: {
-      preset: choice(
-        environment.preset,
-        environmentPresets,
-        "scene.environment.preset",
-      ),
-      sunlight: number(
-        environment.sunlight,
-        "scene.environment.sunlight",
-        0,
-        100,
-      ),
-      altitude: number(
-        environment.altitude,
-        "scene.environment.altitude",
-        -1000,
-        1000,
-      ),
-    },
+    environment: environmentSettings(
+      data.environment,
+      "scene.environment",
+      warnings,
+    ),
+    render: readOr(
+      () => parseRender(data.render, "scene.render"),
+      () => defaultRender,
+      warnings,
+    ),
+    film: parseFilm(data.film, "scene.film"),
   };
   checkHierarchy(scene);
   checkMaterials(scene, warnings);
+  checkCameras(scene, warnings);
   return scene;
-}
-
-function shot(value: unknown, path: string): Shot {
-  const data = record(value, path);
-  const camera = record(data.camera, `${path}.camera`);
-  return {
-    id: id(data.id, `${path}.id`),
-    name: text(data.name, `${path}.name`),
-    duration: number(data.duration, `${path}.duration`, 0.1, 3600),
-    camera: {
-      position: vector(camera.position, `${path}.camera.position`),
-      target: vector(camera.target, `${path}.camera.target`),
-    },
-  };
 }
 
 function currentProject(
@@ -222,11 +302,7 @@ function currentProject(
 ): Project {
   const camera = record(data.camera, "camera");
   const timeline = record(data.timeline, "timeline");
-  const shots = list(timeline.shots, "timeline.shots", shot);
-  if (shots.length === 0) fail("timeline.shots", "must have at least one shot");
-  if (new Set(shots.map((item) => item.id)).size !== shots.length) {
-    fail("timeline.shots", "has two shots with the same ID");
-  }
+  const scene = sceneData(data.scene, warnings);
 
   return {
     format: PROJECT_FORMAT,
@@ -235,19 +311,21 @@ function currentProject(
     name: text(data.name, "name"),
     createdAt: date(data.createdAt, "createdAt"),
     modifiedAt: date(data.modifiedAt, "modifiedAt"),
-    scene: sceneData(data.scene, warnings),
+    scene,
     assets: list(data.assets, "assets", parseAssetRecord),
     camera: {
       view: choice(
         camera.view,
-        ["perspective", ...orthographicViews],
+        ["perspective", "camera", ...orthographicViews],
         "camera.view",
       ),
+      cameraId: Object.hasOwn(scene.objects, String(camera.cameraId))
+        ? String(camera.cameraId)
+        : null,
       position: vector(camera.position, "camera.position"),
       target: vector(camera.target, "camera.target"),
     },
     timeline: {
-      shots,
       playbackSpeed: number(
         timeline.playbackSpeed,
         "timeline.playbackSpeed",

@@ -5,6 +5,7 @@ import {
   applyLibraryTexture,
   importAnyFiles,
 } from "../assets/assetActions";
+import { applyLighting, setWorldImage } from "../lighting/actions";
 import { addAsset, select } from "../scene/actions";
 import { viewportRuntime } from "../scene/runtime";
 import { useAssets } from "../store/useAssetStore";
@@ -52,6 +53,14 @@ export function useViewportDrop() {
           useAssets.getState().records[dataTransfer.getData(ASSET_DRAG_TYPE)];
         if (asset?.type === "model") {
           addAsset(asset, point);
+          return;
+        }
+        if (asset?.type === "hdri") {
+          setWorldImage(asset.id);
+          return;
+        }
+        if (asset?.type === "lighting") {
+          void applyLighting(asset.setup, asset.name);
           return;
         }
         if (asset) {

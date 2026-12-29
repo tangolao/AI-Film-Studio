@@ -1,5 +1,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  previewQualities,
+  type PreviewQuality,
+} from "../rendering/settings";
 
 export const historyLimits = [25, 50, 100, 200, 500] as const;
 
@@ -8,6 +12,9 @@ export type AssetSort = (typeof assetSorts)[number];
 export type AssetView = "grid" | "list";
 
 type PreferencesStore = {
+  /** How detailed the 3D view is on this computer. Images ignore this. */
+  previewQuality: PreviewQuality;
+  setPreviewQuality: (quality: PreviewQuality) => void;
   assetView: AssetView;
   assetSort: AssetSort;
   setAssetView: (view: AssetView) => void;
@@ -20,9 +27,12 @@ type PreferencesStore = {
 };
 
 function readSaved(saved: unknown) {
-  const { historyLimit, lastProjectId, assetView, assetSort } = (saved ??
-    {}) as Record<string, unknown>;
+  const { historyLimit, lastProjectId, assetView, assetSort, previewQuality } =
+    (saved ?? {}) as Record<string, unknown>;
   return {
+    previewQuality:
+      previewQualities.find((quality) => quality === previewQuality) ??
+      "balanced",
     assetView: assetView === "list" ? ("list" as const) : ("grid" as const),
     assetSort: assetSorts.find((sort) => sort === assetSort) ?? "name",
     historyLimit: historyLimits.find((limit) => limit === historyLimit) ?? 100,
@@ -34,6 +44,8 @@ function readSaved(saved: unknown) {
 export const usePreferences = create<PreferencesStore>()(
   persist(
     (set) => ({
+      previewQuality: "balanced",
+      setPreviewQuality: (previewQuality) => set({ previewQuality }),
       assetView: "grid",
       assetSort: "name",
       setAssetView: (assetView) => set({ assetView }),
@@ -46,7 +58,14 @@ export const usePreferences = create<PreferencesStore>()(
     {
       name: "ai-film-studio:preferences",
       version: 1,
-      partialize: ({ historyLimit, lastProjectId, assetView, assetSort }) => ({
+      partialize: ({
+        previewQuality,
+        historyLimit,
+        lastProjectId,
+        assetView,
+        assetSort,
+      }) => ({
+        previewQuality,
         assetView,
         assetSort,
         historyLimit,

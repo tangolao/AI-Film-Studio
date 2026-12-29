@@ -15,9 +15,11 @@ import CommandButton from "../controls/CommandButton";
 import Slider from "../controls/Slider";
 import MaterialSection from "./MaterialSection";
 import ObjectSection from "./ObjectSection";
+import RenderTab from "./RenderTab";
+import WorldTab from "./WorldTab";
 
 function SceneSection() {
-  const { altitude, sunlight } = useScene((state) => state.environment);
+  const { altitude } = useScene((state) => state.environment);
   const speed = useTimeline((state) => state.playbackSpeed);
   const setSpeed = useTimeline((state) => state.setPlaybackSpeed);
 
@@ -41,15 +43,6 @@ function SceneSection() {
         step={0.1}
         digits={1}
         onChange={setSpeed}
-      />
-      <Slider
-        label="Sunlight"
-        value={sunlight}
-        min={0}
-        max={6}
-        step={0.1}
-        digits={1}
-        onChange={(value) => setEnvironment({ sunlight: value })}
       />
     </section>
   );
@@ -80,6 +73,8 @@ function ObjectTab() {
 const tabLabels: Record<InspectorTab, string> = {
   object: "Object",
   material: "Material",
+  world: "World",
+  render: "Render",
 };
 
 export default function Inspector() {
@@ -89,9 +84,12 @@ export default function Inspector() {
   const fullscreen = useUi((state) => state.fullscreen);
 
   function switchTab(event: KeyboardEvent) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
     event.preventDefault();
-    const next = tab === "object" ? "material" : "object";
+    const { length } = inspectorTabs;
+    const place = inspectorTabs.indexOf(tab) + step;
+    const next = inspectorTabs[(place + length) % length];
     update({ inspectorTab: next });
     document.getElementById(`inspector-${next}`)?.focus();
   }
@@ -127,7 +125,10 @@ export default function Inspector() {
         role="tabpanel"
         aria-labelledby={`inspector-${tab}`}
       >
-        {tab === "material" ? <MaterialSection /> : <ObjectTab />}
+        {tab === "object" && <ObjectTab />}
+        {tab === "material" && <MaterialSection />}
+        {tab === "world" && <WorldTab />}
+        {tab === "render" && <RenderTab />}
       </div>
     </aside>
   );

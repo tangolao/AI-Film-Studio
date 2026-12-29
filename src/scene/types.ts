@@ -4,11 +4,14 @@
  * in runtime.ts and are created again from this data.
  */
 
+import type { CameraData, FilmSettings } from "../cinema/types";
+import type { LightSettings, WorldSettings } from "../lighting/types";
 import type {
   MaterialId,
   ObjectMaterials,
   SceneMaterial,
 } from "../materials/types";
+import type { RenderSettings } from "../rendering/types";
 
 export type ObjectId = string;
 export type Vector = [number, number, number];
@@ -52,7 +55,12 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
-export type ObjectType = "primitive" | "group" | "model";
+export type ObjectType =
+  | "primitive"
+  | "group"
+  | "model"
+  | "light"
+  | "camera";
 
 export type SceneObject = {
   id: ObjectId;
@@ -64,6 +72,12 @@ export type SceneObject = {
   asset: AssetReference | null;
   /** Changed materials. Other parts show their original material. */
   materials: ObjectMaterials;
+  /** The settings of a light. */
+  light: LightSettings | null;
+  /** The settings of a cinematic camera. */
+  camera: CameraData | null;
+  castShadow: boolean;
+  receiveShadow: boolean;
   motion: MotionId | null;
   animation: ClipSettings | null;
   transform: Transform;
@@ -77,9 +91,9 @@ export type SceneObject = {
 export const environmentPresets = ["river", "empty"] as const;
 export type EnvironmentPreset = (typeof environmentPresets)[number];
 
-export type EnvironmentSettings = {
+export type EnvironmentSettings = WorldSettings & {
+  /** The scenery that the studio generates. */
   preset: EnvironmentPreset;
-  sunlight: number;
   /** The base height of the hover motion. */
   altitude: number;
 };
@@ -90,4 +104,7 @@ export type SceneData = {
   materials: Record<MaterialId, SceneMaterial>;
   rootIds: ObjectId[];
   environment: EnvironmentSettings;
+  render: RenderSettings;
+  /** The shots and the main camera. */
+  film: FilmSettings;
 };

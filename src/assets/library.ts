@@ -1,3 +1,4 @@
+import { decodeHdri, MAX_HDRI_FILE, readHdriHeader } from "../lighting/hdri";
 import { createId } from "../scene/factory";
 import { storageMessage } from "../storage/database";
 import { findAsset, useAssets, type ImportJob } from "../store/useAssetStore";
@@ -9,11 +10,13 @@ import {
   bundleSize,
   groupFiles,
   hashBundle,
+  isHdriPath,
   isImagePath,
   type ImportFile,
 } from "./bundle";
 import { ModelFileError } from "./gltfFile";
 import { ImageFileError, MAX_TEXTURE_FILE, readImageHeader } from "./imageFile";
+import { renderHdriThumbnail } from "./lightingThumbnail";
 import { setModelSource } from "./modelCache";
 import { disposeModel, loadModel } from "./modelLoader";
 import { assetIdsInScene } from "./references";
@@ -31,6 +34,8 @@ import {
   type AssetRecord,
   type AssetSource,
   type FileAsset,
+  type HdriAsset,
+  type LightingAsset,
   type MaterialAsset,
   type ModelAsset,
   type ModelInfo,
@@ -267,6 +272,40 @@ async function checkTexture(
   return { bundle, thumbnail, asset };
 }
 
+async function checkHdri(
+  file: ImportFile,
+  details: Partial<AssetDetails>,
+  onStage?: OnStage,
+): Promise<CheckedFile> {
+  if (file.data.size > MAX_HDRI_FILE) {
+    throw new ImageFileError("The HDR image is larger than 200 MB.");
+  }
+  onStage?.("Checking the HDR image", 0.3);
+  const data = await file.data.arrayBuffer();
+  const { format, width, height } = readHdriHeader(data);
+  // Unpacking proves that the whole image is good.
+  const texture = await decodeHdri(data);
+  const thumbnail = await renderHdriThumbnail(texture);
+  texture.dispose();
+  const bundle = {
+    main: file.path,
+    files: [{ path: file.path, data: file.data }],
+  };
+  const asset: HdriAsset = {
+    ...createBase(),
+    type: "hdri",
+    name: nameFromFile(file.path),
+    ...details,
+    hasThumbnail: thumbnail !== null,
+    fileName: baseName(file.path).slice(0, 300),
+    format,
+    size: file.data.size,
+    fileHash: await hashBundle(bundle),
+    texture: { width, height },
+  };
+  return { bundle, thumbnail, asset };
+}
+
 async function saveAsset(
   asset: AssetRecord,
   bundle?: AssetBundle,
@@ -389,6 +428,15 @@ export function importTextures(
   );
 }
 
+export function importHdris(files: ImportFile[]): Promise<ImportResult> {
+  return importAll(
+    files.map((file) => ({
+      name: file.path,
+      check: (onStage) => checkHdri(file, {}, onStage),
+    })),
+  );
+}
+
 /** Imports models and images. Images next to a GLTF file belong to the model. */
 export async function importFiles(files: ImportFile[]): Promise<ImportResult> {
   const hasGltf = files.some(({ path }) => /\.gltf$/i.test(path));
@@ -396,12 +444,17 @@ export async function importFiles(files: ImportFile[]): Promise<ImportResult> {
   const models = await importBundles(
     groupFiles(files).map((bundle) => ({ bundle })),
   );
-  if (images.length === 0) return models;
-  const textures = await importTextures(images.map((file) => ({ file })));
+  const hdris = files.filter(({ path }) => isHdriPath(path));
+  const results = [
+    models,
+    images.length > 0 &&
+      (await importTextures(images.map((file) => ({ file })))),
+    hdris.length > 0 && (await importHdris(hdris)),
+  ].filter((result) => result !== false);
   return {
-    added: [...models.added, ...textures.added],
-    existing: [...models.existing, ...textures.existing],
-    failed: models.failed + textures.failed,
+    added: results.flatMap((result) => result.added),
+    existing: results.flatMap((result) => result.existing),
+    failed: results.reduce((total, result) => total + result.failed, 0),
   };
 }
 
@@ -414,6 +467,21 @@ export async function createMaterialAsset(
     ...createBase(),
     type: "material",
     group: "custom",
+    ...details,
+    hasThumbnail: thumbnail !== null,
+  };
+  await saveAsset(asset, undefined, thumbnail);
+  return asset;
+}
+
+/** Saves lights and a world, so other scenes can use them. */
+export async function createLightingAsset(
+  details: Pick<LightingAsset, "name" | "setup">,
+  thumbnail: Blob | null,
+): Promise<LightingAsset> {
+  const asset: LightingAsset = {
+    ...createBase(),
+    type: "lighting",
     ...details,
     hasThumbnail: thumbnail !== null,
   };
@@ -522,6 +590,11 @@ function checkReplacement({ type }: FileAsset, files: ImportFile[]) {
     const file = files.find(({ path }) => isImagePath(path));
     if (!file) throw new Error("Choose a PNG, JPEG, or WebP image.");
     return checkTexture(file, {});
+  }
+  if (type === "hdri") {
+    const file = files.find(({ path }) => isHdriPath(path));
+    if (!file) throw new Error("Choose an HDR or EXR image.");
+    return checkHdri(file, {});
   }
   const [bundle] = groupFiles(files);
   if (!bundle) throw new Error("Choose a GLB or GLTF file.");

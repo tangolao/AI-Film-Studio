@@ -30,7 +30,7 @@ let renderer: WebGLRenderer | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Browsers allow only a few 3D contexts, so this one closes when unused. */
-function borrowRenderer() {
+export function borrowRenderer() {
   renderer ??= new WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(WIDTH, HEIGHT, false);
   clearTimeout(timer);

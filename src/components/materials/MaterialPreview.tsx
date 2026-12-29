@@ -177,8 +177,7 @@ export default function MaterialPreview({ style }: { style: MaterialStyle }) {
       </div>
       {light === REFLECTIONS && (
         <p className="hint">
-          The 3D scene has no reflections yet, so metal and glass look plainer
-          there.
+          In the 3D scene, the World tab decides what shiny materials reflect.
         </p>
       )}
     </div>

@@ -1,6 +1,6 @@
 import type { Backup, StoredProject } from "../project/storage";
 import { result, runTransaction } from "../storage/database";
-import { assetIdsInProject, textureIdsInStyle } from "./references";
+import { assetIdsInAsset, assetIdsInProject } from "./references";
 import { parseAssetRecord } from "./schema";
 import { AssetInUseError, type AssetStorage } from "./storage";
 import { hasFile, type AssetBundle } from "./types";
@@ -29,13 +29,13 @@ async function usersOf(transaction: IDBTransaction, id: string) {
       users.add(`a backup of ${projectName(data)}`);
     }
   }
-  // Materials in the library also need their textures.
-  const assets = await result<{ name?: unknown; style?: unknown }[]>(
+  // Materials and lightings in the library also need their images.
+  const assets = await result<{ name?: unknown; type?: unknown }[]>(
     transaction.objectStore("assets").getAll(),
   );
   for (const asset of assets) {
-    if (textureIdsInStyle(asset.style).includes(id)) {
-      users.add(`the material ${String(asset.name)}`);
+    if (assetIdsInAsset(asset).includes(id)) {
+      users.add(`the ${String(asset.type)} ${String(asset.name)}`);
     }
   }
   return [...users];

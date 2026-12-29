@@ -1,5 +1,5 @@
 import { Check, FileSearch, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   applyLibraryMaterial,
   applyLibraryTexture,
@@ -7,12 +7,21 @@ import {
 } from "../../assets/assetActions";
 import { isLargeTexture, textureMemory } from "../../assets/imageFile";
 import { loadBundle } from "../../assets/library";
-import type { ModelAsset, TextureAsset } from "../../assets/types";
+import type {
+  HdriAsset,
+  LightingAsset,
+  ModelAsset,
+  TextureAsset,
+} from "../../assets/types";
+import { applyLighting, setWorldImage } from "../../lighting/actions";
+import { LARGE_HDRI_WIDTH } from "../../lighting/hdri";
+import { hdriSetup } from "../../lighting/presets";
 import { addAsset } from "../../scene/actions";
 import { useAsset, useAssets, useFileProblem } from "../../store/useAssetStore";
 import { useEditor } from "../../store/useEditorStore";
 import { formatFullDate } from "../../utils/formatDate";
 import { formatSize } from "../../utils/formatSize";
+import LightingPreview from "../lighting/LightingPreview";
 import MaterialAssetEditor from "../materials/MaterialAssetEditor";
 import Modal from "../overlays/Modal";
 import AssetDetails from "./AssetDetails";
@@ -153,6 +162,106 @@ function TextureContent({ asset }: { asset: TextureAsset }) {
   );
 }
 
+/** Lights the example objects with an HDR image. */
+function HdriContent({ asset }: { asset: HdriAsset }) {
+  const problem = useFileProblem(asset);
+  const { id, texture, fileName, format, size, createdAt } = asset;
+  const setup = useMemo(() => hdriSetup(id), [id]);
+
+  return (
+    <div className="asset-columns">
+      <div className="asset-preview">
+        {problem ? (
+          <div className="asset-stage asset-stage-problem" role="alert">
+            <p>
+              {problem === "missing"
+                ? "The file of this image is not in this browser."
+                : "The stored file of this image is damaged."}
+            </p>
+            <button
+              type="button"
+              className="button"
+              onClick={() => void askRelinkAsset(id, asset.name)}
+            >
+              <FileSearch size={16} aria-hidden="true" />
+              Find file
+            </button>
+          </div>
+        ) : (
+          <LightingPreview setup={setup} />
+        )}
+        {texture.width > LARGE_HDRI_WIDTH && (
+          <p className="warning-text" role="note">
+            This image needs about{" "}
+            {formatSize(texture.width * texture.height * 8)} of graphics memory.
+            A width of 4096 pixels is enough for most scenes.
+          </p>
+        )}
+      </div>
+      <div className="asset-details">
+        {useIsInLibrary(id) && <AssetDetails asset={asset} />}
+        <FactList
+          facts={[
+            ["File", `${fileName}, ${format.toUpperCase()}, ${formatSize(size)}`],
+            ["Size", `${texture.width} × ${texture.height} pixels`],
+            ["Added", formatFullDate(createdAt)],
+          ]}
+        />
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button primary"
+            data-autofocus
+            disabled={problem !== undefined}
+            onClick={() => {
+              setWorldImage(id);
+              close();
+            }}
+          >
+            <Check size={16} aria-hidden="true" />
+            Use as environment
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LightingContent({ asset }: { asset: LightingAsset }) {
+  const { lights, world } = asset.setup;
+  return (
+    <div className="asset-columns">
+      <div className="asset-preview">
+        <LightingPreview setup={asset.setup} />
+      </div>
+      <div className="asset-details">
+        {useIsInLibrary(asset.id) && <AssetDetails asset={asset} />}
+        <FactList
+          facts={[
+            ["Lights", lights.map(({ name }) => name).join(", ") || "None"],
+            ["Sun", world.sun.enabled ? "On" : "Off"],
+            ["Added", formatFullDate(asset.createdAt)],
+          ]}
+        />
+        <div className="modal-actions">
+          <button
+            type="button"
+            className="button primary"
+            data-autofocus
+            onClick={() => {
+              close();
+              void applyLighting(asset.setup, asset.name);
+            }}
+          >
+            <Check size={16} aria-hidden="true" />
+            Use lighting
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** The preview studio with all details of one asset. */
 export default function AssetDialog() {
   const openId = useAssets((state) => state.openId);
@@ -169,6 +278,8 @@ export default function AssetDialog() {
     >
       {asset.type === "model" && <ModelContent asset={asset} />}
       {asset.type === "texture" && <TextureContent asset={asset} />}
+      {asset.type === "hdri" && <HdriContent asset={asset} />}
+      {asset.type === "lighting" && <LightingContent asset={asset} />}
       {asset.type === "material" && (
         <MaterialAssetEditor asset={asset}>
           {!hasSelection && (

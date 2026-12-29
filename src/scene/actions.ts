@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import type { ModelAsset, ModelInfo } from "../assets/types";
+import { deleteWithCameras } from "../cinema/actions";
 import { edit } from "../history/history";
 import { activeIdOf, useEditor } from "../store/useEditorStore";
 import { useLayout } from "../store/useLayoutStore";
@@ -25,7 +26,6 @@ import {
   insertObject,
   moveObjects,
   patchObject,
-  removeObjects,
 } from "./operations";
 import { viewportRuntime } from "./runtime";
 import { select, selectedIds } from "./selection";
@@ -94,7 +94,7 @@ export function selectAll() {
 const LARGE_MODEL = 10;
 
 /** Finds a free place near the point that the camera looks at. */
-function freePosition(height: number, spacing = 1.7): Vector {
+export function freePosition(height: number, spacing = 1.7): Vector {
   const scene = useScene.getState();
   const { time } = usePlayback.getState();
   const [x, , z] = viewportRuntime.api?.getTarget() ?? [0, 0, 0];
@@ -236,9 +236,8 @@ export function deleteSelection() {
 
   const removable = ids.filter(canDelete);
   const kept = ids.filter((id) => !canDelete(id));
-  edit(`Delete ${describe(removable)}`, removeObjects(scene, removable), {
-    selection: kept,
-  });
+  // Shots that lose their camera need an answer from the user first.
+  void deleteWithCameras(removable);
   if (kept.length > 0) {
     useUi
       .getState()

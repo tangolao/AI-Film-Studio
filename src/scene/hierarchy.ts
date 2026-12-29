@@ -1,3 +1,4 @@
+import { targetIds } from "../cinema/changes";
 import type { ObjectId, SceneData, SceneObject } from "./types";
 
 /** Returns the parents of an object, from the closest to the top. */
@@ -56,7 +57,14 @@ export function canSetParent(
   if (!data.objects[id]) return false;
   if (parentId === null) return true;
   if (!data.objects[parentId] || parentId === id) return false;
-  return !ancestorsOf(data, parentId).some((parent) => parent.id === id);
+  const parents = [data.objects[parentId], ...ancestorsOf(data, parentId)];
+  if (parents.some((parent) => parent.id === id)) return false;
+  // A camera cannot look at something that moves together with it.
+  const inside = new Set(subtreeOf(data, id).map((object) => object.id));
+  return !parents.some(
+    ({ camera }) =>
+      camera && targetIds(camera).some((target) => inside.has(target)),
+  );
 }
 
 export type TreeRow = { object: SceneObject; level: number };

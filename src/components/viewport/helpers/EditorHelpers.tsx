@@ -1,6 +1,8 @@
 import { useEditor } from "../../../store/useEditorStore";
 import { usePlayback } from "../../../store/usePlaybackStore";
+import CameraHelpers from "./CameraHelpers";
 import { GroundGrid, WorldAxes } from "./GroundGrid";
+import LightHelpers from "./LightHelpers";
 import SelectionHighlight from "./SelectionHighlight";
 import TransformGizmo from "./TransformGizmo";
 
@@ -8,14 +10,17 @@ import TransformGizmo from "./TransformGizmo";
 export default function EditorHelpers() {
   const showGrid = useEditor((state) => state.showGrid);
   const showAxes = useEditor((state) => state.showAxes);
-  const exporting = useEditor((state) => state.exporting);
+  const showCameras = useEditor((state) => state.showCameras);
+  const showLights = useEditor((state) => state.showLights);
   const playing = usePlayback((state) => state.playing);
-  if (exporting || playing) return null;
+  if (playing) return null;
 
   return (
     <>
       {showGrid && <GroundGrid />}
       {showAxes && <WorldAxes />}
+      {showLights && <LightHelpers />}
+      {showCameras && <CameraHelpers />}
       <SelectionHighlight />
       <TransformGizmo />
     </>

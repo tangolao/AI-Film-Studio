@@ -96,7 +96,7 @@ test("every scene edit can be undone and redone", () => {
       unparentSelection();
     },
     parent: () => void reparent([cube], "skimmer"),
-    environment: () => setEnvironment({ sunlight: 5 }),
+    environment: () => setEnvironment({ altitude: 1.7 }),
     delete: () => {
       select([sphere]);
       deleteSelection();

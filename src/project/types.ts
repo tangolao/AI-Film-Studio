@@ -1,7 +1,6 @@
 import type { AssetRecord } from "../assets/types";
-import type { JsonValue, SceneData, Vector } from "../scene/types";
+import type { JsonValue, ObjectId, SceneData, Vector } from "../scene/types";
 import type { View } from "../store/useEditorStore";
-import type { Shot } from "../types/studio";
 
 /*
  * The project file. It is plain JSON data and is the same in IndexedDB and in
@@ -10,17 +9,18 @@ import type { Shot } from "../types/studio";
  */
 
 export const PROJECT_FORMAT = "ai-film-studio-project";
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 5;
 
 export type CameraSettings = {
   view: View;
+  /** The camera of the camera view. Null shows the film. */
+  cameraId: ObjectId | null;
   /** The free perspective camera at the time of saving. */
   position: Vector;
   target: Vector;
 };
 
 export type TimelineSettings = {
-  shots: Shot[];
   playbackSpeed: number;
 };
 

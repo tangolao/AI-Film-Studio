@@ -74,7 +74,11 @@ function measure(node: Object3D, withChildren: boolean) {
 function Highlight({ id, active }: { id: ObjectId; active: boolean }) {
   const ref = useRef<Group>(null);
   const isGroup = useScene((state) => state.objects[id]?.type === "group");
-  const visible = useScene((state) => isVisible(state, id));
+  // Lights and cameras show their selection in their icon.
+  const visible = useScene(
+    (state) => isVisible(state, id) && !state.objects[id]?.light &&
+      !state.objects[id]?.camera,
+  );
 
   useFrame(() => {
     const node = getNode(id);

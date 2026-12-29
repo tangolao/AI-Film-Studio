@@ -13,7 +13,7 @@ export const starterLicense =
 export const starterTextureLicense =
   "Original work of this project, calculated by its own code (tools/buildStarterTextures.ts)";
 
-type StarterAsset = {
+export type StarterAsset = {
   file: string;
   name: string;
   category: AssetCategory;
@@ -71,7 +71,7 @@ export const starterAssets: StarterAsset[] = [
     name: "Floor lamp",
     category: "furniture",
     tags: ["indoor"],
-    description: "A floor lamp. The shade glows but does not light the scene.",
+    description: "A floor lamp. The shade glows, but it needs a point light next to it to light the scene.",
   },
   {
     file: "tree.glb",

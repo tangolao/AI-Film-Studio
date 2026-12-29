@@ -19,7 +19,8 @@ export const orthographicViews = [
   "top",
 ] as const;
 export type OrthographicView = (typeof orthographicViews)[number];
-export type View = "perspective" | OrthographicView;
+/** "camera" looks through a cinematic camera. */
+export type View = "perspective" | "camera" | OrthographicView;
 
 export type SnapSettings = {
   enabled: boolean;
@@ -31,8 +32,23 @@ export type SnapSettings = {
   scale: number;
 };
 
-export const inspectorTabs = ["object", "material"] as const;
+export const inspectorTabs = ["object", "material", "world", "render"] as const;
 export type InspectorTab = (typeof inspectorTabs)[number];
+
+export const previewSources = ["film", "active", "selected"] as const;
+export type PreviewSource = (typeof previewSources)[number];
+
+/** Lines over the picture that help with the composition. */
+export const guides = [
+  "thirds",
+  "cross",
+  "grid",
+  "golden",
+  "diagonal",
+  "action",
+  "title",
+] as const;
+export type Guide = (typeof guides)[number];
 
 type EditorStore = {
   inspectorTab: InspectorTab;
@@ -45,13 +61,25 @@ type EditorStore = {
   space: "world" | "local";
   snap: SnapSettings;
   view: View;
+  /** The camera of the camera view. Null shows the film with all its cuts. */
+  viewCameraId: ObjectId | null;
+  /** Navigation in the camera view moves the camera. */
+  cameraLock: boolean;
   /** Changes when the camera must go back to the current shot. */
   cameraReset: number;
   showGrid: boolean;
   showAxes: boolean;
+  /** Icons, frames, and paths of the cinematic cameras. */
+  showCameras: boolean;
   showEnvironment: boolean;
-  /** True while an image is saved. Editing helpers are hidden then. */
-  exporting: boolean;
+  /** The small window with the picture of a cinematic camera. */
+  preview: PreviewSource | null;
+  guides: Guide[];
+  showGuides: boolean;
+  /** The part of the shots tab that is open. */
+  filmTab: "shots" | "cameras";
+  /** Icons and lines for the lights. The lights themselves stay on. */
+  showLights: boolean;
   update: (patch: Partial<Omit<EditorStore, "update">>) => void;
 };
 
@@ -65,11 +93,18 @@ export const useEditor = create<EditorStore>((set) => ({
   space: "world",
   snap: { enabled: false, target: "step", distance: 0.5, angle: 15, scale: 0.1 },
   view: "perspective",
+  viewCameraId: null,
+  cameraLock: false,
   cameraReset: 0,
   showGrid: true,
   showAxes: true,
+  showCameras: true,
   showEnvironment: true,
-  exporting: false,
+  preview: null,
+  guides: ["thirds"],
+  showGuides: false,
+  filmTab: "shots",
+  showLights: true,
   update: (patch) => set(patch),
 }));
 

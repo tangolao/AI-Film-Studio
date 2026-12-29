@@ -3,7 +3,7 @@ import { usePlayback } from "../store/usePlaybackStore";
 import {
   currentDuration,
   currentShotIndex,
-  useTimeline,
+  currentShots,
 } from "../store/useTimelineStore";
 import { shotStart } from "../timeline/timeline";
 
@@ -24,18 +24,25 @@ export function resetCamera() {
   update({ view: "perspective", cameraReset: cameraReset + 1 });
 }
 
-/** Moves to the start of a shot and returns the camera to its preset. */
+/** Shows the picture of a shot: its camera, or its saved viewpoint. */
+export function showShotView(index: number) {
+  if (currentShots()[index]?.cameraId) {
+    useEditor.getState().update({ view: "camera", viewCameraId: null });
+  } else resetCamera();
+}
+
+/** Moves to the start of a shot and shows it. */
 export function goToShot(index: number, play = false) {
-  const { shots } = useTimeline.getState();
+  const shots = currentShots();
   usePlayback
     .getState()
     .update({ time: shotStart(shots, index), playing: play });
-  resetCamera();
+  showShotView(index);
 }
 
 export function goToPreviousShot() {
   const { time } = usePlayback.getState();
-  const { shots } = useTimeline.getState();
+  const shots = currentShots();
   const shot = currentShotIndex(time);
   // Go to the start of this shot first, like most video editors do.
   const isAtStart = time - shotStart(shots, shot) < STEP;
@@ -43,7 +50,7 @@ export function goToPreviousShot() {
 }
 
 export function goToNextShot() {
-  const { shots } = useTimeline.getState();
+  const shots = currentShots();
   const next = currentShotIndex(usePlayback.getState().time) + 1;
   goToShot(Math.min(shots.length - 1, next));
 }

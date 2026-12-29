@@ -1,6 +1,7 @@
 import { refreshLibrary } from "../assets/library";
 import { hasFile } from "../assets/types";
 import { createId } from "../scene/factory";
+import { hasSceneChanged } from "../scene/snapshot";
 import { storageMessage } from "../storage/database";
 import { useAssets } from "../store/useAssetStore";
 import { useHistory } from "../store/useHistoryStore";
@@ -13,7 +14,12 @@ import { createAutosave } from "./autosave";
 import { readLiveProject, showProject } from "./liveProject";
 import { parseProject, parseProjectText } from "./schema";
 import { ConflictError, type ProjectStorage } from "./storage";
-import { createProject, templates, type TemplateId } from "./templates";
+import {
+  createFromTemplate,
+  createProject,
+  templates,
+  type TemplateId,
+} from "./templates";
 import type { Project } from "./types";
 
 /*
@@ -96,12 +102,7 @@ function watchChanges() {
   stopWatching.forEach((stop) => stop());
 
   const stopScene = useScene.subscribe((state, previous) => {
-    const isChanged =
-      state.objects !== previous.objects ||
-      state.materials !== previous.materials ||
-      state.rootIds !== previous.rootIds ||
-      state.environment !== previous.environment;
-    if (isChanged) markChanged();
+    if (hasSceneChanged(state, previous)) markChanged();
   });
   const stopTimeline = useTimeline.subscribe(markChanged);
   const stopHistory = useHistory.subscribe((state, previous) => {
@@ -199,7 +200,7 @@ async function openStored(id: string): Promise<boolean> {
     if (result.warnings.length > 0) {
       // Keep the data as it was, because the next save replaces it.
       await storage.keepDamaged(id);
-      notify(`Some materials were damaged and left out. ${result.warnings[0]}`);
+      notify(`Some settings were damaged and replaced. ${result.warnings[0]}`);
     }
     activate(result.project, stored.saveId);
     return true;
@@ -264,7 +265,18 @@ export function flushChanges() {
 
 export async function newProject(template: TemplateId, name: string) {
   if (!(await canLeaveProject())) return;
-  await activateNew(createProject(template, name));
+  let project: Project;
+  try {
+    if (template !== "empty" && template !== "river") {
+      notify(`Preparing ${templates[template].label}`);
+    }
+    project = await createFromTemplate(template, name);
+  } catch (error) {
+    notify(`The project was not created. ${storageMessage(error)}`);
+    return;
+  }
+  await activateNew(project);
+  notify(`Created ${name}`);
 }
 
 export async function openProject(id: string) {

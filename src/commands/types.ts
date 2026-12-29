@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
+import type { LightType } from "../lighting/types";
 import type { PrimitiveKind } from "../scene/types";
-import type { OrthographicView, Tool } from "../store/useEditorStore";
+import type { Guide, OrthographicView, Tool } from "../store/useEditorStore";
 
 export type Shortcut = {
   key: string;
@@ -42,6 +43,10 @@ export type StaticCommandId =
   | "tool.localSpace"
   | "tool.snap"
   | `add.${PrimitiveKind}`
+  | `add.light.${LightType}`
+  | "lighting.studio"
+  | "lighting.save"
+  | "add.camera"
   | "add.group"
   | "add.menu"
   | "assets.import"
@@ -71,8 +76,29 @@ export type StaticCommandId =
   | "camera.reset"
   | "camera.perspective"
   | `camera.${OrthographicView}`
+  | "cinema.through"
+  | "cinema.film"
+  | "cinema.editor"
+  | "cinema.setMain"
+  | "cinema.alignCamera"
+  | "cinema.alignView"
+  | "cinema.lock"
+  | "cinema.preview"
+  | "cinema.fullscreen"
+  | "cinema.guides"
+  | `cinema.guide.${Guide}`
+  | "cinema.lookAt"
+  | "cinema.focusOn"
+  | "cinema.cameras"
+  | "cinema.shots"
+  | "shot.add"
+  | "shot.duplicate"
+  | "shot.delete"
+  | "shot.preview"
+  | "view.cameras"
   | "view.grid"
   | "view.axes"
+  | "view.lights"
   | "view.environment"
   | "view.fullscreen"
   | "view.exitFullscreen"

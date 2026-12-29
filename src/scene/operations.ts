@@ -1,4 +1,6 @@
 import { Matrix4, Vector3 } from "three";
+import { releaseReferences } from "../cinema/changes";
+import type { CameraData } from "../cinema/types";
 import { createGroup, createId, uniqueName } from "./factory";
 import { canSetParent, subtreeOf, topLevelOf } from "./hierarchy";
 import { transformUnderParent, worldMatrix } from "./matrices";
@@ -97,7 +99,28 @@ export function removeObjects(data: SceneData, ids: ObjectId[]): SceneData {
     for (const object of subtreeOf(data, id)) delete objects[object.id];
     next = { ...next, objects };
   }
-  return removeUnusedMaterials(next);
+  return releaseReferences(data, removeUnusedMaterials(next));
+}
+
+/** Lets the copy of a camera look at the copy of its target. */
+function copyTargets(
+  camera: CameraData | null,
+  copies: Map<ObjectId, ObjectId>,
+): CameraData | null {
+  if (!camera) return null;
+  const { target, focus } = camera;
+  const copyOf = (id: ObjectId) => copies.get(id) ?? id;
+  return {
+    ...structuredClone(camera),
+    target:
+      target.type === "object"
+        ? { ...target, objectId: copyOf(target.objectId) }
+        : target,
+    focus:
+      focus.mode === "object"
+        ? { ...focus, objectId: copyOf(focus.objectId) }
+        : focus,
+  };
 }
 
 /** Copies objects with their children and puts each copy after its source. */
@@ -108,9 +131,15 @@ export function duplicateObjects(
   let next = data;
   const newIds: ObjectId[] = [];
 
-  for (const id of topLevelOf(data, ids)) {
+  const top = topLevelOf(data, ids);
+  const copies = new Map(
+    top.flatMap((id) =>
+      subtreeOf(data, id).map((source) => [source.id, createId()] as const),
+    ),
+  );
+
+  for (const id of top) {
     const sources = subtreeOf(data, id);
-    const copies = new Map(sources.map((source) => [source.id, createId()]));
     const copyOf = (sourceId: ObjectId) => copies.get(sourceId) as ObjectId;
 
     for (const source of sources) {
@@ -120,6 +149,7 @@ export function duplicateObjects(
         ...structuredClone(source),
         id: copyOf(source.id),
         materials,
+        camera: copyTargets(source.camera, copies),
         name: uniqueName(next, source.name),
         // An unlocked copy is ready to edit.
         locked: isTop ? false : source.locked,

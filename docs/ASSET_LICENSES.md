@@ -34,6 +34,16 @@ do not simulate hair, light inside skin, cloth, or water.
 The studio shows the author and license that a file contains. Check them before
 you use a model in a film. The studio cannot decide if a use is allowed.
 
+## Lighting, skies, and ready scenes
+
+All skies, reflection rooms, time of day colors, lighting presets, and light
+icons are original work of this project. Its own code draws them
+(`src/lighting/`). The ready scenes and
+starter films only use the starter models above. The studio
+contains no HDR image from another author and never downloads one. The user is
+responsible for the license of imported HDR and EXR files, and can write it down
+in the library.
+
 ## Software in the studio
 
 The model loaders, the Draco and Meshopt decoders, and fflate come with Three.js.

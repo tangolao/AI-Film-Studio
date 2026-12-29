@@ -20,14 +20,17 @@ import {
   type OrthographicCamera as OrthographicCameraObject,
   type PerspectiveCamera as PerspectiveCameraObject,
 } from "three";
+import type { Viewpoint } from "../../cinema/types";
 import { partOfMesh } from "../../materials/binder";
 import { isVisible } from "../../scene/hierarchy";
 import { getNode, viewportRuntime } from "../../scene/runtime";
 import type { ObjectId } from "../../scene/types";
+import CinemaView from "./CinemaView";
+import { poseOfView } from "./poseOfView";
 import { useEditor, type OrthographicView } from "../../store/useEditorStore";
 import { useShotIndex } from "../../store/usePlaybackStore";
 import { useScene } from "../../store/useSceneStore";
-import { useTimeline } from "../../store/useTimelineStore";
+import { useShots } from "../../store/useTimelineStore";
 import { prefersReducedMotion } from "../../utils/motion";
 
 type Controls = ComponentRef<typeof OrbitControls>;
@@ -86,7 +89,10 @@ export default function CameraRig() {
   const reset = useEditor((state) => state.cameraReset);
   const isRiver = useScene((state) => state.environment.preset === "river");
   const shotIndex = useShotIndex();
-  const shot = useTimeline((state) => state.shots[shotIndex]);
+  const shot = useShots()[shotIndex];
+  // Only a new place moves the editor camera, and never a new name. A shot
+  // with a cinematic camera leaves the editor camera alone.
+  const shotView = shot.cameraId ? null : JSON.stringify(shot.viewpoint);
   const get = useThree((state) => state.get);
 
   const [perspective, setPerspective] =
@@ -101,6 +107,7 @@ export default function CameraRig() {
   const usedSavedCamera = useRef<string | null>(null);
 
   const isPerspective = view === "perspective";
+  const isOrthographic = !isPerspective && view !== "camera";
 
   // Fly to the camera position of the current shot.
   useLayoutEffect(() => {
@@ -122,8 +129,10 @@ export default function CameraRig() {
     if (usedSavedCamera.current === flightKey) return;
     usedSavedCamera.current = null;
 
-    const [x, y, z] = shot.camera.position;
-    const [targetX, targetY, targetZ] = shot.camera.target;
+    if (!shotView) return;
+    const viewpoint = JSON.parse(shotView) as Viewpoint;
+    const [x, y, z] = viewpoint.position;
+    const [targetX, targetY, targetZ] = viewpoint.target;
     const flight = gsap
       .timeline({
         defaults: { duration: 1.8, ease: "power2.inOut" },
@@ -139,16 +148,17 @@ export default function CameraRig() {
     return () => {
       flight.kill();
     };
-  }, [perspective, shot, reset]);
+  }, [perspective, shot.id, shotView, reset]);
 
   // Place the orthographic camera when the view changes.
   useLayoutEffect(() => {
     const previous = lastView.current;
     lastView.current = view;
     const controls = orthographicControls.current;
-    if (view === "perspective" || !orthographic || !controls) return;
+    if (view === "perspective" || view === "camera") return;
+    if (!orthographic || !controls) return;
 
-    if (previous === "perspective") {
+    if (previous === "perspective" || previous === "camera") {
       controls.target.copy(perspectiveControls.current?.target ?? FOCUS_POINT);
       const { width, height } = get().size;
       orthographic.zoom = Math.min(width, height) / VISIBLE_UNITS;
@@ -166,7 +176,8 @@ export default function CameraRig() {
     const raycaster = new Raycaster();
 
     function activeControls() {
-      return useEditor.getState().view === "perspective"
+      const current = useEditor.getState().view;
+      return current === "perspective" || current === "camera"
         ? perspectiveControls.current
         : orthographicControls.current;
     }
@@ -187,6 +198,12 @@ export default function CameraRig() {
     function hitAt(clientX: number, clientY: number) {
       aim(clientX, clientY);
       const scene = useScene.getState();
+      // Icons are drawn over everything, so they come first.
+      const { marks } = viewportRuntime;
+      const [mark] = raycaster.intersectObjects([...marks], true);
+      const lightId = objectIdOf(mark?.object ?? null);
+      if (lightId) return { id: lightId, mesh: mark.object };
+
       const roots = scene.rootIds.flatMap((id) => getNode(id) ?? []);
       for (const { object } of raycaster.intersectObjects(roots, true)) {
         const id = objectIdOf(object);
@@ -216,6 +233,10 @@ export default function CameraRig() {
       },
 
       frame(ids) {
+        // A cinematic camera stays where it is, so go back to the free camera.
+        if (useEditor.getState().view === "camera") {
+          useEditor.getState().update({ view: "perspective" });
+        }
         const sphere = measureObjects(ids);
         const controls = activeControls();
         if (!sphere || !controls) return;
@@ -273,7 +294,19 @@ export default function CameraRig() {
         };
       },
 
+      setCamera(position, target) {
+        const controls = perspectiveControls.current;
+        if (!controls) return;
+        animation.current?.kill();
+        controls.object.position.set(...position);
+        controls.target.set(...target);
+        controls.update();
+      },
+
       getTarget() {
+        if (useEditor.getState().view === "camera") {
+          return poseOfView().pivot.toArray();
+        }
         return activeControls()?.target.toArray() ?? FOCUS;
       },
     };
@@ -299,7 +332,7 @@ export default function CameraRig() {
       />
       <OrthographicCamera
         ref={setOrthographic}
-        makeDefault={!isPerspective}
+        makeDefault={isOrthographic}
         near={0.1}
         far={FAR_AWAY * 2}
       />
@@ -322,8 +355,8 @@ export default function CameraRig() {
         <OrbitControls
           ref={orthographicControls}
           camera={orthographic}
-          makeDefault={!isPerspective}
-          enabled={!isPerspective}
+          makeDefault={isOrthographic}
+          enabled={isOrthographic}
           enableRotate={false}
           enableDamping={false}
           minZoom={8}
@@ -337,6 +370,7 @@ export default function CameraRig() {
           onStart={stopAnimation}
         />
       )}
+      <CinemaView />
     </>
   );
 }

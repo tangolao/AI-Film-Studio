@@ -1,3 +1,4 @@
+import type { LightingSetup } from "../lighting/types";
 import type { MaterialGroup, MaterialStyle } from "../materials/types";
 import type { Vector } from "../scene/types";
 
@@ -25,7 +26,13 @@ export type AssetCategory = (typeof assetCategories)[number];
 /** Planned category. The studio cannot import these files alone yet. */
 export const plannedCategories = ["animations"] as const;
 
-export const assetTypes = ["model", "texture", "material"] as const;
+export const assetTypes = [
+  "model",
+  "texture",
+  "material",
+  "hdri",
+  "lighting",
+] as const;
 export type AssetType = (typeof assetTypes)[number];
 
 export const assetFormats = ["glb", "gltf"] as const;
@@ -33,6 +40,9 @@ export type AssetFormat = (typeof assetFormats)[number];
 
 export const textureFormats = ["png", "jpeg", "webp"] as const;
 export type TextureFormat = (typeof textureFormats)[number];
+
+export const hdriFormats = ["hdr", "exr"] as const;
+export type HdriFormat = (typeof hdriFormats)[number];
 
 export const assetOrigins = ["import", "starter"] as const;
 
@@ -106,6 +116,20 @@ export type TextureAsset = AssetBase &
     texture: TextureInfo;
   };
 
+/** An image of a whole place with real brightness, for light and reflections. */
+export type HdriAsset = AssetBase &
+  FileDetails & {
+    type: "hdri";
+    format: HdriFormat;
+    texture: TextureInfo;
+  };
+
+/** Lights and a world that can be used in any scene. */
+export type LightingAsset = AssetBase & {
+  type: "lighting";
+  setup: LightingSetup;
+};
+
 /** A reusable look. It has no files, but it can use texture assets. */
 export type MaterialAsset = AssetBase & {
   type: "material";
@@ -113,11 +137,11 @@ export type MaterialAsset = AssetBase & {
   style: MaterialStyle;
 };
 
-export type AssetRecord = ModelAsset | TextureAsset | MaterialAsset;
-export type FileAsset = ModelAsset | TextureAsset;
+export type FileAsset = ModelAsset | TextureAsset | HdriAsset;
+export type AssetRecord = FileAsset | MaterialAsset | LightingAsset;
 
 export function hasFile(asset: AssetRecord): asset is FileAsset {
-  return asset.type !== "material";
+  return asset.type !== "material" && asset.type !== "lighting";
 }
 
 /** The original files of an asset. Their content is never changed. */

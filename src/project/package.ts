@@ -12,6 +12,7 @@ import { readImageHeader } from "../assets/imageFile";
 import type { PackedAsset } from "../assets/library";
 import { isHash } from "../assets/schema";
 import { hasFile, type AssetBundle, type FileAsset } from "../assets/types";
+import { readHdriHeader } from "../lighting/hdri";
 import {
   date,
   flag,
@@ -275,6 +276,7 @@ async function readBundle(
   if (!mainFile) throw damaged();
   const data = await mainFile.data.arrayBuffer();
   if (type === "texture") readImageHeader(data);
+  else if (type === "hdri") readHdriHeader(data);
   else readModelFile(data);
   return bundle;
 }

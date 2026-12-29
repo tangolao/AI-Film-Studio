@@ -2,13 +2,16 @@ import { create } from "zustand";
 import {
   currentDuration,
   currentShotIndex,
+  useShots,
   useTimeline,
 } from "./useTimelineStore";
 
 type PlaybackStore = {
   time: number;
   playing: boolean;
-  update: (patch: Partial<Pick<PlaybackStore, "time" | "playing">>) => void;
+  /** Playback of one part of the film ends here. */
+  stopAt: number | null;
+  update: (patch: Partial<Pick<PlaybackStore, "time" | "playing" | "stopAt">>) => void;
   tick: (delta: number) => void;
 };
 
@@ -16,19 +19,20 @@ type PlaybackStore = {
 export const usePlayback = create<PlaybackStore>((set, get) => ({
   time: 0,
   playing: false,
-  update: (patch) => set(patch),
+  stopAt: null,
+  // Every other start or stop plays to the end of the film again.
+  update: (patch) => set({ stopAt: null, ...patch }),
   tick: (delta) => {
-    const { time, playing } = get();
+    const { time, playing, stopAt } = get();
     if (!playing) return;
     const next = time + delta * useTimeline.getState().playbackSpeed;
-    const end = currentDuration();
+    const end = Math.min(currentDuration(), stopAt ?? Infinity);
     set({ time: Math.min(end, next), playing: next < end });
   },
 }));
 
 /** The index of the shot at the playhead. */
 export function useShotIndex() {
-  // The shots only change together with the whole project.
-  useTimeline((state) => state.shots);
+  useShots();
   return usePlayback((state) => currentShotIndex(state.time));
 }

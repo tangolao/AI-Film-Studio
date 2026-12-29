@@ -8,6 +8,7 @@ import {
   type Object3D,
   type OrthographicCamera,
 } from "three";
+import { viewedCameraId } from "../../../cinema/actions";
 import { beginPointerGesture } from "../../../history/pointerGesture";
 import { describeTransform, setTransforms } from "../../../scene/actions";
 import { isLocked, isVisible, topLevelOf } from "../../../scene/hierarchy";
@@ -120,17 +121,20 @@ export default function TransformGizmo() {
   const tool = useEditor((state) => state.tool);
   const space = useEditor((state) => state.space);
   const snap = useEditor((state) => state.snap);
-  const exporting = useEditor((state) => state.exporting);
   const playing = usePlayback((state) => state.playing);
   const canEdit = useScene(
     (state) => !!id && isVisible(state, id) && !isLocked(state, id),
   );
   const hasMotion = useScene((state) => !!id && !!state.objects[id]?.motion);
+  const isViewed = useEditor(
+    (state) => state.view === "camera" && id === viewedCameraId(),
+  );
   const node = useNode(id);
   const drag = useRef<Drag | null>(null);
 
   if (!id || !node || !canEdit || tool === "select") return null;
-  if (playing || exporting) return null;
+  // The view cannot hold on to the camera that it looks through.
+  if (playing || isViewed) return null;
 
   const usesGrid = snap.enabled && snap.target === "grid";
 

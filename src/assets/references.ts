@@ -25,7 +25,11 @@ export function textureIdsInStyle(style: unknown): string[] {
  * because old backups and damaged projects also protect their assets.
  */
 export function assetIdsInScene(scene: unknown): Set<AssetId> {
-  const data = scene as { objects?: unknown; materials?: unknown } | null;
+  const data = scene as {
+    objects?: unknown;
+    materials?: unknown;
+    environment?: unknown;
+  } | null;
   const ids = new Set<AssetId>();
   for (const object of valuesOf(data?.objects) as RawObject[]) {
     const asset = object?.asset;
@@ -38,7 +42,25 @@ export function assetIdsInScene(scene: unknown): Set<AssetId> {
       textureIdsInStyle(style).forEach((id) => ids.add(id));
     }
   }
+  const image = imageOfWorld(data?.environment);
+  if (image) ids.add(image);
   return ids;
+}
+
+/** The HDR image that a world uses. */
+function imageOfWorld(world: unknown): AssetId | null {
+  const image = (world as { image?: unknown } | null)?.image;
+  return typeof image === "string" ? image : null;
+}
+
+/** The assets that a material or a lighting in the library needs. */
+export function assetIdsInAsset(asset: unknown): AssetId[] {
+  const { style, setup } = (asset ?? {}) as {
+    style?: unknown;
+    setup?: { world?: unknown } | null;
+  };
+  const image = imageOfWorld(setup?.world);
+  return [...textureIdsInStyle(style), ...(image ? [image] : [])];
 }
 
 export function assetIdsInProject(project: unknown): Set<AssetId> {
@@ -58,6 +80,7 @@ export function replaceAssetIds(
       ? { ...object, asset: { ...asset, id: replace(asset.id) } }
       : object;
   });
+  const { image } = project.scene.environment;
   const materials = Object.values(project.scene.materials).map((item) => ({
     ...item,
     style: replaceTextureIds(item.style, newIds),
@@ -68,6 +91,10 @@ export function replaceAssetIds(
     scene: {
       ...project.scene,
       materials: Object.fromEntries(materials.map((item) => [item.id, item])),
+      environment: {
+        ...project.scene.environment,
+        image: image && replace(image),
+      },
       objects: Object.fromEntries(objects.map((item) => [item.id, item])),
     },
     assets: project.assets.map((asset) => ({

@@ -5,9 +5,11 @@ import {
   Eye,
   FileSearch,
   Film,
+  Globe,
   PaintBucket,
   Pencil,
   Plus,
+  SunMedium,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -22,6 +24,7 @@ import {
 import { duplicateAsset } from "../../assets/library";
 import { hasFile, type AssetRecord } from "../../assets/types";
 import type { MenuEntry } from "../../commands/types";
+import { applyLighting, setWorldImage } from "../../lighting/actions";
 import { addAsset } from "../../scene/actions";
 import { useAssets, useFileProblem } from "../../store/useAssetStore";
 import { useUi } from "../../store/useUiStore";
@@ -36,14 +39,31 @@ function mainAction(asset: AssetRecord) {
   if (asset.type === "model") {
     return { label: "Add to scene", Icon: Plus, run: () => addAsset(asset) };
   }
+  if (asset.type === "hdri") {
+    return {
+      label: "Use as environment",
+      Icon: Globe,
+      run: () => setWorldImage(asset.id),
+    };
+  }
+  if (asset.type === "lighting") {
+    return {
+      label: "Use lighting",
+      Icon: SunMedium,
+      run: async () => void (await applyLighting(asset.setup, asset.name)),
+    };
+  }
+  if (asset.type === "material") {
+    return {
+      label: "Use on selection",
+      Icon: PaintBucket,
+      run: () => applyLibraryMaterial(asset.id),
+    };
+  }
   return {
-    label:
-      asset.type === "material" ? "Use on selection" : "Use as base color",
+    label: "Use as base color",
     Icon: PaintBucket,
-    run: () =>
-      asset.type === "material"
-        ? applyLibraryMaterial(asset.id)
-        : applyLibraryTexture(asset),
+    run: () => applyLibraryTexture(asset),
   };
 }
 

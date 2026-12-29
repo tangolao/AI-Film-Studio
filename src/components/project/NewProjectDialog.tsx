@@ -1,6 +1,18 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { Box, Clapperboard } from "lucide-react";
+import {
+  Aperture,
+  Box,
+  Cat,
+  Clapperboard,
+  Flower2,
+  MessagesSquare,
+  MoonStar,
+  PersonStanding,
+  Sofa,
+  Sunset,
+  Trees,
+} from "lucide-react";
 import { newProject } from "../../project/session";
 import { templates, type TemplateId } from "../../project/templates";
 import { useUi } from "../../store/useUiStore";
@@ -9,6 +21,18 @@ import Modal from "../overlays/Modal";
 const options: { id: TemplateId; Icon: typeof Box }[] = [
   { id: "empty", Icon: Box },
   { id: "river", Icon: Clapperboard },
+  { id: "cozy-room", Icon: Sofa },
+  { id: "night-room", Icon: MoonStar },
+  { id: "character-studio", Icon: PersonStanding },
+  { id: "garden", Icon: Flower2 },
+  { id: "golden-garden", Icon: Sunset },
+];
+
+const films: typeof options = [
+  { id: "conversation", Icon: MessagesSquare },
+  { id: "cat-film", Icon: Cat },
+  { id: "portrait-film", Icon: Aperture },
+  { id: "garden-film", Icon: Trees },
 ];
 
 export default function NewProjectDialog() {
@@ -24,27 +48,38 @@ export default function NewProjectDialog() {
   }
 
   return (
-    <Modal title="New project" onClose={() => setDialog(null)}>
+    <Modal
+      title="New project"
+      className="new-project"
+      onClose={() => setDialog(null)}
+    >
       <form onSubmit={submit}>
-        <fieldset className="template-list">
-          <legend>Start with</legend>
-          {options.map(({ id, Icon }) => (
-            <label key={id} className="template">
-              <input
-                type="radio"
-                name="template"
-                className="visually-hidden"
-                checked={template === id}
-                onChange={() => setTemplate(id)}
-              />
-              <Icon size={20} aria-hidden="true" />
-              <span>
-                <strong>{templates[id].label}</strong>
-                {templates[id].description}
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        {(
+          [
+            ["Start with a scene", options],
+            ["Start with a film, with cameras and shots", films],
+          ] as const
+        ).map(([title, items]) => (
+          <fieldset key={title} className="template-list is-wide">
+            <legend>{title}</legend>
+            {items.map(({ id, Icon }) => (
+              <label key={id} className="template">
+                <input
+                  type="radio"
+                  name="template"
+                  className="visually-hidden"
+                  checked={template === id}
+                  onChange={() => setTemplate(id)}
+                />
+                <Icon size={20} aria-hidden="true" />
+                <span>
+                  <strong>{templates[id].label}</strong>
+                  {templates[id].description}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        ))}
         <label className="form-field">
           Project name
           <input

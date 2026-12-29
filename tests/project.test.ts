@@ -23,6 +23,7 @@ import {
   shotIndexAt,
   shotStart,
 } from "../src/timeline/timeline";
+import { toVersion4 } from "./support/helpers";
 
 const exampleAsset: ModelAsset = {
   id: "ship",
@@ -115,7 +116,7 @@ function createFullProject(): Project {
   return {
     ...project,
     scene,
-    camera: { view: "top", position: [1, 2, 3], target: [4, 5, 6] },
+    camera: { view: "top", cameraId: null, position: [1, 2, 3], target: [4, 5, 6] },
     timeline: { ...project.timeline, playbackSpeed: 1.5 },
     assets: [exampleAsset, exampleTexture, exampleMaterial],
   };
@@ -166,7 +167,7 @@ test("wrong values are refused with a clear path", () => {
   assert.match(errorAfter((p) => (p.schemaVersion = 0)), /schemaVersion/);
   assert.match(errorAfter((p) => (p.name = " ")), /name must be a text/);
   assert.match(errorAfter((p) => (p.createdAt = "soon")), /createdAt/);
-  assert.match(errorAfter((p) => (p.timeline.shots = [])), /shots/);
+  assert.match(errorAfter((p) => (p.scene.film.shots = [])), /shots/);
   assert.match(
     errorAfter((p) => {
       objectOf(p).transform.position = [1, 2] as never;
@@ -258,7 +259,9 @@ test("wrong asset details are refused", () => {
 });
 
 test("projects of version 1 still open", () => {
-  const project = structuredClone(createProject("river", "Old film")) as never as {
+  const project = toVersion4(
+    createProject("river", "Old film"),
+  ) as never as {
     schemaVersion: number;
     scene: {
       materials?: unknown;
@@ -282,10 +285,11 @@ test("projects of version 2 keep the look of their shapes", () => {
   const cube = createPrimitive("cube");
   const project = createProject("empty", "Old film");
   project.scene = insertObject(project.scene, cube);
-  const { materials: _, ...scene } = project.scene;
+  const version4 = toVersion4(project);
+  const { materials: _, ...scene } = version4.scene;
   const { materials: __, ...oldCube } = scene.objects[cube.id];
   const old = {
-    ...project,
+    ...version4,
     schemaVersion: 2,
     scene: {
       ...scene,
@@ -361,7 +365,7 @@ test("backups are spaced out and limited", () => {
 });
 
 test("shots can have different lengths", () => {
-  const { shots } = createProject("river", "Shots").timeline;
+  const { shots } = createProject("river", "Shots").scene.film;
   const list = shots.map((shot, index) => ({ ...shot, duration: index + 1 }));
   assert.equal(durationOf(list), 6);
   assert.equal(shotStart(list, 2), 3);

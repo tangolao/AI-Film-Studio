@@ -1,6 +1,7 @@
 import { describeAssets } from "../assets/library";
 import { clearHistory } from "../history/history";
 import { viewportRuntime } from "../scene/runtime";
+import { pickScene } from "../scene/snapshot";
 import { select } from "../scene/selection";
 import { useEditor } from "../store/useEditorStore";
 import { usePlayback } from "../store/usePlaybackStore";
@@ -22,15 +23,16 @@ function readCamera(): CameraSettings {
   const { position, target } =
     savedCamera ??
     api?.getCamera() ??
-    useTimeline.getState().shots[0].camera;
-  return { view: useEditor.getState().view, position, target };
+    useScene.getState().film.shots[0].viewpoint;
+  const { view, viewCameraId } = useEditor.getState();
+  return { view, cameraId: viewCameraId, position, target };
 }
 
 /** Collects the open project from the stores. */
 export function readLiveProject(): Project {
   const { id, name, createdAt, modifiedAt, metadata } = useProject.getState();
-  const { objects, materials, rootIds, environment } = useScene.getState();
-  const { shots, playbackSpeed } = useTimeline.getState();
+  const scene = pickScene(useScene.getState());
+  const { playbackSpeed } = useTimeline.getState();
   return {
     format: PROJECT_FORMAT,
     schemaVersion: SCHEMA_VERSION,
@@ -38,10 +40,10 @@ export function readLiveProject(): Project {
     name,
     createdAt,
     modifiedAt,
-    scene: { objects, materials, rootIds, environment },
-    assets: describeAssets({ objects, materials }),
+    scene,
+    assets: describeAssets(scene),
     camera: readCamera(),
-    timeline: { shots, playbackSpeed },
+    timeline: { playbackSpeed },
     metadata,
   };
 }
@@ -63,6 +65,7 @@ export function showProject(project: Project) {
   update({
     closedIds: [],
     view: project.camera.view,
+    viewCameraId: project.camera.cameraId,
     cameraReset: cameraReset + 1,
   });
 }

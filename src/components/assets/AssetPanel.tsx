@@ -208,6 +208,12 @@ export default function AssetPanel() {
               </optgroup>
               <optgroup label="Images">
                 <option value="texture">Textures ({countOf("texture")})</option>
+                <option value="hdri">HDR images ({countOf("hdri")})</option>
+              </optgroup>
+              <optgroup label="Light">
+                <option value="lighting">
+                  Saved lighting ({countOf("lighting")})
+                </option>
               </optgroup>
               <optgroup label="Not available yet">
                 {plannedCategories.map((item) => (
@@ -270,6 +276,12 @@ export default function AssetPanel() {
         <div className="asset-actions">
           <CommandButton id="assets.newMaterial" text="New material" />
           <CommandButton id="assets.starterMaterials" text="Add starters" />
+        </div>
+      )}
+      {category === "lighting" && (
+        <div className="asset-actions">
+          <CommandButton id="lighting.save" text="Save lighting" />
+          <CommandButton id="lighting.studio" text="Presets" />
         </div>
       )}
       <ImportJobs />

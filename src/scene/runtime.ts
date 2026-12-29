@@ -59,7 +59,12 @@ type ViewportApi = {
   getCamera: () => SavedCamera;
   /** The point that the camera looks at. */
   getTarget: () => [number, number, number];
+  /** Moves the free camera of the editor. */
+  setCamera: (position: Vector, target: Vector) => void;
 };
+
+/** A finished picture of the 3D view. */
+type Capture = { url: string; width: number; height: number };
 
 /** Actions that need the live camera. The viewport fills this in. */
 export const viewportRuntime: {
@@ -68,4 +73,22 @@ export const viewportRuntime: {
   gizmoPressed: boolean;
   /** Where the camera starts after a project opens. */
   savedCamera: SavedCamera | null;
-} = { api: null, gizmoPressed: false, savedCamera: null };
+  /** Draws the final image without any helpers. */
+  capture: (() => Capture | null) | null;
+  /**
+   * Draws the film at an exact time and size. The same input always gives the
+   * same picture, which a video export needs.
+   */
+  renderFrame: ((time: number, width: number, height: number) => string) | null;
+  /** Groups of icons that the user can click. */
+  marks: Set<Object3D>;
+  draw: (() => void) | null;
+} = {
+  api: null,
+  gizmoPressed: false,
+  savedCamera: null,
+  capture: null,
+  renderFrame: null,
+  marks: new Set(),
+  draw: null,
+};

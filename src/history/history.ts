@@ -1,3 +1,4 @@
+import { pickScene } from "../scene/snapshot";
 import { select, selectedIds } from "../scene/selection";
 import type { ObjectId, SceneData } from "../scene/types";
 import { useHistory } from "../store/useHistoryStore";
@@ -13,13 +14,8 @@ import type { Snapshot } from "./types";
 
 let nextId = 1;
 
-function currentScene(): SceneData {
-  const { objects, materials, rootIds, environment } = useScene.getState();
-  return { objects, materials, rootIds, environment };
-}
-
 function takeSnapshot(): Snapshot {
-  return { scene: currentScene(), selectedIds: selectedIds() };
+  return { scene: pickScene(useScene.getState()), selectedIds: selectedIds() };
 }
 
 function showSnapshot({ scene, selectedIds: ids }: Snapshot) {

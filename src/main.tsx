@@ -8,6 +8,8 @@ import "./styles/panels.css";
 import "./styles/overlays.css";
 import "./styles/assets.css";
 import "./styles/materials.css";
+import "./styles/lighting.css";
+import "./styles/cinema.css";
 
 import App from "./App.tsx";
 import { createIndexedDbAssetStorage } from "./assets/indexedDbAssetStorage";

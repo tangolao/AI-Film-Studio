@@ -1,3 +1,4 @@
+import { parseSetup } from "../lighting/schema";
 import { parseStyle } from "../materials/schema";
 import { materialGroups } from "../materials/types";
 import {
@@ -19,6 +20,7 @@ import {
   assetFormats,
   assetOrigins,
   assetTypes,
+  hdriFormats,
   textureFormats,
   type AssetBase,
   type AssetRecord,
@@ -125,6 +127,9 @@ export function parseAssetRecord(value: unknown, path: string): AssetRecord {
       style: parseStyle(data.style, `${path}.style`),
     };
   }
+  if (type === "lighting") {
+    return { ...base, type, setup: parseSetup(data.setup, `${path}.setup`) };
+  }
 
   if (!isHash(data.fileHash)) fail(`${path}.fileHash`, "is not a valid hash");
   const file = {
@@ -132,18 +137,24 @@ export function parseAssetRecord(value: unknown, path: string): AssetRecord {
     size: count(data.size, `${path}.size`),
     fileHash: data.fileHash,
   };
-  if (type === "texture") {
-    const texture = record(data.texture, `${path}.texture`);
-    return {
-      ...base,
-      ...file,
-      type,
-      format: choice(data.format, textureFormats, `${path}.format`),
-      texture: {
-        width: number(texture.width, `${path}.texture.width`, 1),
-        height: number(texture.height, `${path}.texture.height`, 1),
-      },
+  if (type === "texture" || type === "hdri") {
+    const size = record(data.texture, `${path}.texture`);
+    const texture = {
+      width: number(size.width, `${path}.texture.width`, 1),
+      height: number(size.height, `${path}.texture.height`, 1),
     };
+    const image = { ...base, ...file, texture };
+    return type === "hdri"
+      ? {
+          ...image,
+          type,
+          format: choice(data.format, hdriFormats, `${path}.format`),
+        }
+      : {
+          ...image,
+          type,
+          format: choice(data.format, textureFormats, `${path}.format`),
+        };
   }
   return {
     ...base,

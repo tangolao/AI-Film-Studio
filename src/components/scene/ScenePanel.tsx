@@ -4,9 +4,9 @@ import { sceneTabs, useLayout, type SceneTab } from "../../store/useLayoutStore"
 import { useUi } from "../../store/useUiStore";
 import { contextMenu } from "../../utils/contextMenu";
 import AssetPanel from "../assets/AssetPanel";
+import FilmPanel from "./FilmPanel";
 import HistoryPanel from "./HistoryPanel";
 import Outliner from "./Outliner";
-import ShotList from "./ShotList";
 
 const tabLabels: Record<SceneTab, string> = {
   objects: "Objects",
@@ -18,7 +18,7 @@ const tabLabels: Record<SceneTab, string> = {
 const tabContent: Record<SceneTab, () => ReactNode> = {
   objects: Outliner,
   assets: AssetPanel,
-  shots: ShotList,
+  shots: FilmPanel,
   history: HistoryPanel,
 };
 

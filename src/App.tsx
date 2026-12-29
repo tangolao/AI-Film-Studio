@@ -10,6 +10,7 @@ import Timeline from "./components/timeline/Timeline";
 import ResizeHandle from "./components/layout/ResizeHandle";
 
 import AssetDialog from "./components/assets/AssetDialog";
+import LightingDialog from "./components/lighting/LightingDialog";
 import Menu from "./components/overlays/Menu";
 import QuestionDialog from "./components/overlays/QuestionDialog";
 import ShortcutsDialog from "./components/overlays/ShortcutsDialog";
@@ -117,6 +118,7 @@ export default function App() {
       <ShortcutsDialog />
       <ProjectDialogs />
       <AssetDialog />
+      <LightingDialog />
       <QuestionDialog />
       <StatusMessage />
       <Tooltip />

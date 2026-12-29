@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { shotMenu, timelineMenu } from "../../commands/menus";
 import { useLayout } from "../../store/useLayoutStore";
 import { usePlayback, useShotIndex } from "../../store/usePlaybackStore";
-import { useTimeline } from "../../store/useTimelineStore";
+import { useShots } from "../../store/useTimelineStore";
 import { useUi } from "../../store/useUiStore";
 import { durationOf, shotIndexAt } from "../../timeline/timeline";
 import { contextMenu } from "../../utils/contextMenu";
@@ -22,7 +22,7 @@ function percent(time: number, duration: number) {
 }
 
 function Ruler() {
-  const shots = useTimeline((state) => state.shots);
+  const shots = useShots();
   const duration = durationOf(shots);
   const step = markStep(duration);
   const count = Math.floor(duration / step) + 1;
@@ -50,7 +50,7 @@ function Ruler() {
 function Scrubber() {
   const time = usePlayback((state) => state.time);
   const update = usePlayback((state) => state.update);
-  const shots = useTimeline((state) => state.shots);
+  const shots = useShots();
   const duration = durationOf(shots);
 
   return (
@@ -68,7 +68,7 @@ function Scrubber() {
           update({ time: event.target.valueAsNumber, playing: false })
         }
       />
-      <div className="playhead" style={{ left: percent(time, duration) }} />
+      <div className="playhead" style={{ left: percent(Math.min(time, duration), duration) }} />
     </>
   );
 }
@@ -77,7 +77,7 @@ export default function Timeline() {
   const collapsed = useLayout((state) => state.collapsed.timeline);
   const fullscreen = useUi((state) => state.fullscreen);
   const selected = useShotIndex();
-  const shots = useTimeline((state) => state.shots);
+  const shots = useShots();
 
   return (
     <footer

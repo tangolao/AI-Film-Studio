@@ -38,6 +38,9 @@
   --overlay-text-secondary: #c9c8c5;
   --overlay-accent: #ffb062;
   --overlay-focus: #74bfff;
+  --overlay-shade: #0009;
+  --guide-line: #ffffffc7;
+  --guide-shadow: #00000059;
 
   /* Backgrounds that the user can choose behind a preview. */
   --preview-dark: #17181a;

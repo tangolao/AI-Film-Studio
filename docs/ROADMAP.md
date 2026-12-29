@@ -78,7 +78,7 @@ Shown as not available yet: animations as own assets.
 Not tested with real files: Draco and Meshopt compression. KTX2 textures are
 not supported.
 
-## Phase 5: Material and texture editor (done, waiting for approval)
+## Phase 5: Material and texture editor (done)
 
 - [x] Own materials for objects, material slots, and single meshes
 - [x] Original materials of models stay, and can always come back
@@ -98,24 +98,56 @@ not supported.
 Decided against for now: outlines. See the architecture notes.
 Not part of this phase: UV editing, hair, light inside skin, cloth, and fluids.
 
-## Phase 6: Lighting and environment studio
+## Phase 6: Lighting and environment studio (done)
 
-- [~] Sunlight strength, and two fixed environments
-- [ ] Lights as objects, shadows, sky images, and reflections
+- [x] Six light types as scene objects, with icons, cones, and targets
+- [x] Light inspector with color temperature, exact numbers, and resets
+- [x] Real shadows for directional, point, and spot lights and the sun
+- [x] Reflections and light from the sky, drawn rooms, or an HDR or EXR file
+- [x] World tab: background, sky, sun, ambient light, fog, and time of day
+- [x] Ten time of day presets with a blend between the hours
+- [x] Twelve lighting presets made of normal lights, with a separate preview
+- [x] Save a lighting in the library and use it in other scenes
+- [x] Render tab: tone mapping, exposure, shadow quality, PNG size, clear
+  background, and four preview qualities
+- [x] Image effects: color, grading, bloom, vignette, ambient occlusion, and
+  depth of field, also in the PNG
+- [x] Five ready scenes: two living rooms, a character studio, and two gardens
+- [x] Schema version 4 with migration, and HDR images in project packages
 
-## Phase 7: Cinematic camera system
+Details and limits are in [LIGHTING.md](LIGHTING.md).
+Not part of this phase: light keyframes, rain, volumetric light, and reflections
+between objects.
 
-- [~] Camera presets and transitions (three fixed shots and five orthographic
-  editing views)
-- [ ] Multiple cameras, paths, keyframes, and preview
-- [ ] Depth of field and cinematic effects
+## Phase 7: Cinematic camera system (done, waiting for approval)
+
+- [x] Perspective and orthographic cameras as scene objects
+- [x] Camera inspector with lens, sensor, aspect ratio, focus, and blur
+- [x] Lens, sensor, and aspect presets
+- [x] Camera icons, view frames, direction lines, and focus marks
+- [x] Look through a camera, lock it to the view, and align both ways
+- [x] Live preview window and fullscreen film
+- [x] Composition guides that are never in the PNG
+- [x] Fourteen shot presets for one or more subjects
+- [x] Look at, follow, and focus on objects, with smoothing
+- [x] Eleven camera movements that follow the timeline
+- [x] Cameras and shots panels with small pictures
+- [x] Hard cuts and smooth flights between cameras
+- [x] Depth of field for each camera
+- [x] PNG from the view, the main camera, or the shot, in any shape
+- [x] Four starter films with cameras and shots
+- [x] Schema version 5 with migration
+
+Details and limits are in [CAMERAS.md](CAMERAS.md).
+Not part of this phase: camera paths, keyframes, dissolves, and video export.
 
 ## Phase 8: Animation and timeline
 
-- [~] Playback controls (one fixed 15-second sequence, no editing)
+- [~] Playback controls and shots with cuts, order, and length
 - [~] One clip for each model, with speed and repeat
 - [ ] Tracks, keyframes, curves, blending, and zoom
-- [ ] Edit shots and add timeline changes to the history
+- [x] Edit shots, with undo (done in phase 7)
+- [ ] Keyframes for cameras, focus, lights, and objects
 
 ## Phase 9: Character studio
 
@@ -128,7 +160,8 @@ Not part of this phase: UV editing, hair, light inside skin, cloth, and fluids.
 
 ## Phase 11: Rendering and export
 
-- [~] Image export (PNG at viewport size)
+- [~] Image export (PNG in any shape, up to 8192 pixels). Frames of the film can
+  already be drawn for any time
 - [ ] Video export, resolution, FPS, progress, and audio
 
 ## Architecture notes
@@ -239,10 +272,15 @@ Not part of this phase: UV editing, hair, light inside skin, cloth, and fluids.
   or newer. `tests/support/setup.mjs` lets Node load the TypeScript files.
 - **Motion is separate from transforms.** The hover motion is a layer between an
   object and its parent (`src/scene/motion.ts`). Keyframes can use the same place.
-- **The river is not a scene object.** The scenery, light, and fog are in
-  `components/viewport/environment`. The scene only saves the settings.
+- **The river is not a scene object.** The scenery is in
+  `components/viewport/environment`. Its light and fog are normal world settings.
 - **One place for clicks.** `useViewportPointer` finds the object under the
   pointer. It skips hidden objects and ignores camera and gizmo drags.
+
+- **The film is a function of time.** `src/cinema/evaluate.ts` calculates the
+  camera from the scene and the time only. See [CAMERAS.md](CAMERAS.md).
+- **Shots are part of the scene data.** Cameras and shots point to each other, so
+  one undo step can change both.
 
 ## Known limits
 
@@ -258,7 +296,8 @@ Not part of this phase: UV editing, hair, light inside skin, cloth, and fluids.
   The object then shows a box until the file is connected again.
 - Objects with the same model are drawn one by one. Hundreds of copies are slow.
 - Lights inside a model also light the scene.
-- The scene has no reflections yet, so metal and glass look plain.
+- Lighting limits are in [LIGHTING.md](LIGHTING.md), and camera limits are in
+  [CAMERAS.md](CAMERAS.md).
 - Glass (transmission) draws the scene one more time.
 - Without texture coordinates (UV), an image shows as one flat color. The starter
   furniture and environments have none.

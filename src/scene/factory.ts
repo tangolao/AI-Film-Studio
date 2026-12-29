@@ -1,4 +1,10 @@
 import type { ModelAsset } from "../assets/types";
+import type { CameraData } from "../cinema/types";
+import { createCameraData } from "../cinema/values";
+import type { LightSettings, LightType } from "../lighting/types";
+import { newWorld, riverWorld } from "../lighting/values";
+import { defaultRender } from "../rendering/settings";
+import { defaultShots } from "../types/studio";
 import type {
   ObjectId,
   PrimitiveKind,
@@ -48,6 +54,10 @@ function createObject(
     geometry: null,
     asset: null,
     materials: {},
+    light: null,
+    camera: null,
+    castShadow: true,
+    receiveShadow: true,
     motion: null,
     animation: null,
     transform: defaultTransform,
@@ -80,6 +90,29 @@ export function createModelObject({ id, name, model }: ModelAsset): SceneObject 
   });
 }
 
+const lightNames: Record<LightType, string> = {
+  directional: "Directional light",
+  point: "Point light",
+  spot: "Spot light",
+  area: "Area light",
+  hemisphere: "Hemisphere light",
+  ambient: "Ambient light",
+};
+
+export function createLight(
+  light: LightSettings,
+  name = lightNames[light.type],
+): SceneObject {
+  return createObject({ name, type: "light", light });
+}
+
+export function createCamera(
+  camera: CameraData = createCameraData(),
+  name = "Camera",
+): SceneObject {
+  return createObject({ name, type: "camera", camera });
+}
+
 export function createGroup(): SceneObject {
   return createObject({ name: "Group", type: "group" });
 }
@@ -89,7 +122,9 @@ export function createEmptyScene(): SceneData {
     objects: {},
     materials: {},
     rootIds: [],
-    environment: { preset: "empty", sunlight: 3, altitude: 1.1 },
+    environment: { ...newWorld, preset: "empty", altitude: 1.1 },
+    render: defaultRender,
+    film: { shots: defaultShots, activeCameraId: null },
   };
 }
 
@@ -107,6 +142,8 @@ export function createRiverRunScene(): SceneData {
     objects: { [skimmer.id]: skimmer },
     materials: {},
     rootIds: [skimmer.id],
-    environment: { preset: "river", sunlight: 3, altitude: 1.1 },
+    environment: { ...riverWorld, preset: "river", altitude: 1.1 },
+    render: defaultRender,
+    film: { shots: defaultShots, activeCameraId: null },
   };
 }

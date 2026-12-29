@@ -1,4 +1,4 @@
-import type { Shot } from "../types/studio";
+import type { Shot } from "../cinema/types";
 
 export function durationOf(shots: Shot[]) {
   return shots.reduce((total, shot) => total + shot.duration, 0);
