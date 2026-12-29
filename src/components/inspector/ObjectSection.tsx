@@ -1,11 +1,15 @@
+import { setShadowUse } from "../../lighting/actions";
 import { renameObject } from "../../scene/actions";
 import { ancestorsOf, isLocked } from "../../scene/hierarchy";
 import { activeIdOf, useEditor } from "../../store/useEditorStore";
 import { useScene } from "../../store/useSceneStore";
 import CommandButton from "../controls/CommandButton";
+import { CheckSetting } from "../controls/settings";
 import TextField from "../controls/TextField";
 import { objectIcon, objectTypeName } from "../scene/objectIcon";
-import MaterialSection from "./MaterialSection";
+import CameraSection from "./CameraSection";
+import LightSection from "./LightSection";
+import ModelSection from "./ModelSection";
 import TransformSection from "./TransformSection";
 
 /** Shows the properties of the active object. */
@@ -59,13 +63,49 @@ export default function ObjectSection() {
           </p>
         )}
       </section>
-      <TransformSection object={object} locked={locked} />
-      {object.material && (
-        <MaterialSection
-          id={object.id}
-          material={object.material}
+      {object.light && (
+        <LightSection
+          key={object.id}
+          object={object}
+          light={object.light}
           locked={locked}
         />
+      )}
+      {object.camera && (
+        <CameraSection
+          key={object.id}
+          object={object}
+          camera={object.camera}
+          locked={locked}
+        />
+      )}
+      <TransformSection object={object} locked={locked} />
+      {object.asset?.source === "library" && (
+        <ModelSection
+          key={object.id}
+          object={object}
+          assetId={object.asset.id}
+          locked={locked}
+        />
+      )}
+      {(object.geometry || object.asset) && (
+        <section className="inspector-section" aria-labelledby="receive-title">
+          <h3 id="receive-title">Shadows</h3>
+          <CheckSetting
+            label="Casts shadows"
+            value={object.castShadow}
+            disabled={locked}
+            onChange={(castShadow) => setShadowUse(object.id, { castShadow })}
+          />
+          <CheckSetting
+            label="Shows shadows of other objects"
+            value={object.receiveShadow}
+            disabled={locked}
+            onChange={(receiveShadow) =>
+              setShadowUse(object.id, { receiveShadow })
+            }
+          />
+        </section>
       )}
     </>
   );

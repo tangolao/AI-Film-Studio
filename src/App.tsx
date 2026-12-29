@@ -9,13 +9,18 @@ import Inspector from "./components/inspector/Inspector";
 import Timeline from "./components/timeline/Timeline";
 import ResizeHandle from "./components/layout/ResizeHandle";
 
+import AssetDialog from "./components/assets/AssetDialog";
+import LightingDialog from "./components/lighting/LightingDialog";
 import Menu from "./components/overlays/Menu";
+import QuestionDialog from "./components/overlays/QuestionDialog";
 import ShortcutsDialog from "./components/overlays/ShortcutsDialog";
 import StatusMessage from "./components/overlays/StatusMessage";
 import Tooltip from "./components/overlays/Tooltip";
+import ProjectDialogs from "./components/project/ProjectDialogs";
 
 import { useApplyTheme } from "./hooks/useApplyTheme";
 import { useResizablePanels } from "./hooks/useResizablePanels";
+import { useSaveOnLeave } from "./hooks/useSaveOnLeave";
 import { useShortcuts } from "./hooks/useShortcuts";
 import { prefersReducedMotion } from "./utils/motion";
 
@@ -29,6 +34,7 @@ export default function App() {
   const { getHandleProps } = useResizablePanels(studioRef);
   useApplyTheme();
   useShortcuts();
+  useSaveOnLeave();
 
   useGSAP(
     () => {
@@ -110,6 +116,10 @@ export default function App() {
 
       <Menu />
       <ShortcutsDialog />
+      <ProjectDialogs />
+      <AssetDialog />
+      <LightingDialog />
+      <QuestionDialog />
       <StatusMessage />
       <Tooltip />
     </main>

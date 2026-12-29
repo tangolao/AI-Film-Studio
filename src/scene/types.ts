@@ -4,6 +4,15 @@
  * in runtime.ts and are created again from this data.
  */
 
+import type { CameraData, FilmSettings } from "../cinema/types";
+import type { LightSettings, WorldSettings } from "../lighting/types";
+import type {
+  MaterialId,
+  ObjectMaterials,
+  SceneMaterial,
+} from "../materials/types";
+import type { RenderSettings } from "../rendering/types";
+
 export type ObjectId = string;
 export type Vector = [number, number, number];
 
@@ -16,12 +25,6 @@ export type Transform = {
 
 export type TransformKey = keyof Transform;
 
-export type Material = {
-  color: string;
-  roughness: number;
-  metalness: number;
-};
-
 export const primitiveKinds = [
   "cube",
   "sphere",
@@ -33,8 +36,13 @@ export const primitiveKinds = [
 
 export type PrimitiveKind = (typeof primitiveKinds)[number];
 
-/** Points to a model. Imported GLB files can become another source later. */
-export type AssetReference = { source: "builtin"; id: "skimmer" };
+/** Points to a model. Library assets are imported files, see assets/types.ts. */
+export type AssetReference =
+  | { source: "builtin"; id: "skimmer" }
+  | { source: "library"; id: string };
+
+/** The animation clip that an object plays along the timeline. */
+export type ClipSettings = { clip: string; speed: number; loop: boolean };
 
 /** Procedural movement between an object and its parent. */
 export type MotionId = "hover";
@@ -47,7 +55,12 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
-export type ObjectType = "primitive" | "group" | "model";
+export type ObjectType =
+  | "primitive"
+  | "group"
+  | "model"
+  | "light"
+  | "camera";
 
 export type SceneObject = {
   id: ObjectId;
@@ -57,9 +70,16 @@ export type SceneObject = {
   geometry: PrimitiveKind | null;
   /** The source of a model. */
   asset: AssetReference | null;
-  /** Models bring their own materials, so this is only set for primitives. */
-  material: Material | null;
+  /** Changed materials. Other parts show their original material. */
+  materials: ObjectMaterials;
+  /** The settings of a light. */
+  light: LightSettings | null;
+  /** The settings of a cinematic camera. */
+  camera: CameraData | null;
+  castShadow: boolean;
+  receiveShadow: boolean;
   motion: MotionId | null;
+  animation: ClipSettings | null;
   transform: Transform;
   visible: boolean;
   locked: boolean;
@@ -68,16 +88,23 @@ export type SceneObject = {
   metadata: Record<string, JsonValue>;
 };
 
-export type EnvironmentSettings = {
-  preset: "river";
-  sunlight: number;
+export const environmentPresets = ["river", "empty"] as const;
+export type EnvironmentPreset = (typeof environmentPresets)[number];
+
+export type EnvironmentSettings = WorldSettings & {
+  /** The scenery that the studio generates. */
+  preset: EnvironmentPreset;
   /** The base height of the hover motion. */
   altitude: number;
 };
 
+/** The project file around the scene has the schema version. */
 export type SceneData = {
-  version: 1;
   objects: Record<ObjectId, SceneObject>;
+  materials: Record<MaterialId, SceneMaterial>;
   rootIds: ObjectId[];
   environment: EnvironmentSettings;
+  render: RenderSettings;
+  /** The shots and the main camera. */
+  film: FilmSettings;
 };

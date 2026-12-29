@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Object3D } from "three";
-import type { ObjectId } from "./types";
+import type { MaterialTarget } from "../materials/changes";
+import type { ObjectId, Vector } from "./types";
 
 /*
  * Live Three.js objects. They exist only while the viewport is open and are
@@ -42,18 +43,52 @@ export function useNode(id: ObjectId | null): Object3D | undefined {
   return useSyncExternalStore(subscribe, () => (id ? nodes.get(id) : undefined));
 }
 
+/** A camera position from a project file. */
+type SavedCamera = { position: Vector; target: Vector };
+
 type ViewportApi = {
   /** Finds the visible object at a position in the browser window. */
   pick: (clientX: number, clientY: number) => ObjectId | null;
+  /** Finds the visible object and the part of its model at a position. */
+  pickPart: (clientX: number, clientY: number) => MaterialTarget | null;
+  /** Finds the ground below a position in the browser window. */
+  groundPoint: (clientX: number, clientY: number) => Vector | null;
   /** Moves the camera so that the objects fill the view. */
   frame: (ids: ObjectId[]) => void;
+  /** The perspective camera, which is saved with the project. */
+  getCamera: () => SavedCamera;
   /** The point that the camera looks at. */
   getTarget: () => [number, number, number];
+  /** Moves the free camera of the editor. */
+  setCamera: (position: Vector, target: Vector) => void;
 };
+
+/** A finished picture of the 3D view. */
+type Capture = { url: string; width: number; height: number };
 
 /** Actions that need the live camera. The viewport fills this in. */
 export const viewportRuntime: {
   api: ViewportApi | null;
   /** True after a press on the transform gizmo, so it is not a selection. */
   gizmoPressed: boolean;
-} = { api: null, gizmoPressed: false };
+  /** Where the camera starts after a project opens. */
+  savedCamera: SavedCamera | null;
+  /** Draws the final image without any helpers. */
+  capture: (() => Capture | null) | null;
+  /**
+   * Draws the film at an exact time and size. The same input always gives the
+   * same picture, which a video export needs.
+   */
+  renderFrame: ((time: number, width: number, height: number) => string) | null;
+  /** Groups of icons that the user can click. */
+  marks: Set<Object3D>;
+  draw: (() => void) | null;
+} = {
+  api: null,
+  gizmoPressed: false,
+  savedCamera: null,
+  capture: null,
+  renderFrame: null,
+  marks: new Set(),
+  draw: null,
+};

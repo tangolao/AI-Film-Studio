@@ -8,12 +8,18 @@ import {
   type Object3D,
   type OrthographicCamera,
 } from "three";
-import { setTransforms } from "../../../scene/actions";
+import { viewedCameraId } from "../../../cinema/actions";
+import { beginPointerGesture } from "../../../history/pointerGesture";
+import { describeTransform, setTransforms } from "../../../scene/actions";
 import { isLocked, isVisible, topLevelOf } from "../../../scene/hierarchy";
 import { matrixToTransform, MIN_SCALE } from "../../../scene/matrices";
 import { getNode, useNode, viewportRuntime } from "../../../scene/runtime";
 import type { ObjectId, Transform } from "../../../scene/types";
-import { activeIdOf, useEditor } from "../../../store/useEditorStore";
+import {
+  activeIdOf,
+  toolTransforms,
+  useEditor,
+} from "../../../store/useEditorStore";
 import { usePlayback } from "../../../store/usePlaybackStore";
 import { useScene } from "../../../store/useSceneStore";
 
@@ -115,23 +121,27 @@ export default function TransformGizmo() {
   const tool = useEditor((state) => state.tool);
   const space = useEditor((state) => state.space);
   const snap = useEditor((state) => state.snap);
-  const exporting = useEditor((state) => state.exporting);
   const playing = usePlayback((state) => state.playing);
   const canEdit = useScene(
     (state) => !!id && isVisible(state, id) && !isLocked(state, id),
   );
   const hasMotion = useScene((state) => !!id && !!state.objects[id]?.motion);
+  const isViewed = useEditor(
+    (state) => state.view === "camera" && id === viewedCameraId(),
+  );
   const node = useNode(id);
   const drag = useRef<Drag | null>(null);
 
   if (!id || !node || !canEdit || tool === "select") return null;
-  if (playing || exporting) return null;
+  // The view cannot hold on to the camera that it looks through.
+  if (playing || isViewed) return null;
 
   const usesGrid = snap.enabled && snap.target === "grid";
 
   function startDrag() {
     viewportRuntime.gizmoPressed = true;
-    if (!id || !node) return;
+    if (!id || !node || tool === "select") return;
+    beginPointerGesture(describeTransform(toolTransforms[tool]));
 
     const scene = useScene.getState();
     const top = topLevelOf(scene, useEditor.getState().selectedIds);

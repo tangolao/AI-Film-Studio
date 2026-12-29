@@ -38,6 +38,14 @@
   --overlay-text-secondary: #c9c8c5;
   --overlay-accent: #ffb062;
   --overlay-focus: #74bfff;
+  --overlay-shade: #0009;
+  --guide-line: #ffffffc7;
+  --guide-shadow: #00000059;
+
+  /* Backgrounds that the user can choose behind a preview. */
+  --preview-dark: #17181a;
+  --preview-light: #e9eaec;
+  --preview-checks: #c3c6ca;
 
   /* The filled accent works on both light and dark surfaces. */
   --studio-accent: #ffb062;
@@ -71,6 +79,9 @@
   --axis-y: #9fdc92;
   --axis-z: #8fc0ff;
 
+  /* Behind 3D previews. The gray lets light and dark models stand out. */
+  --preview-background: #4a4d51;
+
   --studio-shadow: 0 12px 32px #000000a6;
   --studio-backdrop: #000000a6;
 }
@@ -99,6 +110,8 @@
   --axis-x: #b3271a;
   --axis-y: #2b6e21;
   --axis-z: #1b5cae;
+
+  --preview-background: #b9bcc0;
 
   --studio-shadow: 0 12px 32px #00000038;
   --studio-backdrop: #00000059;

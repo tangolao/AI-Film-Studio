@@ -1,12 +1,19 @@
 import { Vector3 } from "three";
+import type { ModelAsset, ModelInfo } from "../assets/types";
+import { deleteWithCameras } from "../cinema/actions";
+import { edit } from "../history/history";
 import { activeIdOf, useEditor } from "../store/useEditorStore";
 import { useLayout } from "../store/useLayoutStore";
 import { usePlayback } from "../store/usePlaybackStore";
 import { useScene } from "../store/useSceneStore";
 import { useUi } from "../store/useUiStore";
-import { createGroup, createPrimitive, defaultTransform } from "./factory";
 import {
-  ancestorsOf,
+  createGroup,
+  createModelObject,
+  createPrimitive,
+  defaultTransform,
+} from "./factory";
+import {
   canSetParent,
   isLocked,
   subtreeOf,
@@ -19,14 +26,15 @@ import {
   insertObject,
   moveObjects,
   patchObject,
-  removeObjects,
 } from "./operations";
 import { viewportRuntime } from "./runtime";
+import { select, selectedIds } from "./selection";
 import type {
+  ClipSettings,
   EnvironmentSettings,
-  Material,
   ObjectId,
   PrimitiveKind,
+  SceneData,
   SceneObject,
   Transform,
   TransformKey,
@@ -35,18 +43,24 @@ import type {
 
 /*
  * Everything the user can do with the scene. These functions connect the pure
- * scene operations with locks, the selection, and messages.
+ * scene operations with locks, the selection, the history, and messages.
  */
+
+export { select, selectedIds };
 
 const MAX_POSITION = 10_000;
 const MAX_SCALE = 1000;
 
-export function selectedIds() {
-  return useEditor.getState().selectedIds;
-}
-
 export function activeId() {
   return activeIdOf(useEditor.getState());
+}
+
+/** Names one object, or counts them, for the history. */
+function describe(ids: ObjectId[]) {
+  const { objects } = useScene.getState();
+  return ids.length === 1
+    ? (objects[ids[0]]?.name ?? "object")
+    : `${ids.length} objects`;
 }
 
 /** Selected objects that the user can edit. */
@@ -60,23 +74,6 @@ export function canEditSelection() {
 }
 
 /* Selection */
-
-export function select(ids: ObjectId[]) {
-  const scene = useScene.getState();
-  const { closedIds, update } = useEditor.getState();
-
-  // Open the parents so the selection is visible in the outliner.
-  const parents = new Set(
-    ids.flatMap((id) => ancestorsOf(scene, id).map((parent) => parent.id)),
-  );
-  update({
-    selectedIds: ids,
-    renamingId: null,
-    closedIds: closedIds.some((id) => parents.has(id))
-      ? closedIds.filter((id) => !parents.has(id))
-      : closedIds,
-  });
-}
 
 /** Adds an object to the selection, or removes it. */
 export function toggleSelect(id: ObjectId) {
@@ -93,8 +90,11 @@ export function selectAll() {
 
 /* Creation */
 
+/** Models that are wider than this stay at the center, like environments. */
+const LARGE_MODEL = 10;
+
 /** Finds a free place near the point that the camera looks at. */
-function freePosition(height: number): Vector {
+export function freePosition(height: number, spacing = 1.7): Vector {
   const scene = useScene.getState();
   const { time } = usePlayback.getState();
   const [x, , z] = viewportRuntime.api?.getTarget() ?? [0, 0, 0];
@@ -105,14 +105,14 @@ function freePosition(height: number): Vector {
   for (let step = 0; step < 60; step += 1) {
     // Search on a spiral around the target.
     const angle = step * 2.4;
-    const radius = 1.1 * Math.sqrt(step);
+    const radius = spacing * 0.65 * Math.sqrt(step);
     const place: Vector = [
       Math.round((x + radius * Math.cos(angle)) * 2) / 2,
       height,
       Math.round((z + radius * Math.sin(angle)) * 2) / 2,
     ];
     const isFree = taken.every(
-      (point) => Math.hypot(point.x - place[0], point.z - place[2]) > 1.7,
+      (point) => Math.hypot(point.x - place[0], point.z - place[2]) > spacing,
     );
     if (isFree) return place;
   }
@@ -121,8 +121,8 @@ function freePosition(height: number): Vector {
 
 function addObject(object: SceneObject, height: number) {
   object.transform = { ...defaultTransform, position: freePosition(height) };
-  useScene.setState(insertObject(useScene.getState(), object));
-  select([object.id]);
+  const next = insertObject(useScene.getState(), object);
+  edit(`Add ${next.objects[object.id].name}`, next, { selection: [object.id] });
 }
 
 // These heights put each shape on the ground.
@@ -143,6 +143,76 @@ export function addGroup() {
   addObject(createGroup(), 0);
 }
 
+/**
+ * Puts a library asset on the ground, at a given place or at a free one. The
+ * size of the model is not changed.
+ */
+export function addAsset(asset: ModelAsset, place?: Vector) {
+  const object = createModelObject(asset);
+  const { min, max } = asset.model.bounds;
+  const width = Math.max(max[0] - min[0], max[2] - min[2]);
+  const isLarge = width > LARGE_MODEL || asset.category === "environments";
+  const [x, y, z] =
+    place ?? (isLarge ? [0, 0, 0] : freePosition(0, Math.max(1.7, width)));
+
+  // Some files keep their model far away from the center. Bring it back.
+  const offset = (axis: 0 | 2) =>
+    min[axis] > 0 || max[axis] < 0 ? (min[axis] + max[axis]) / 2 : 0;
+  // An environment has its own ground level.
+  const lowest = isLarge ? 0 : min[1];
+  object.transform = {
+    ...defaultTransform,
+    position: limitVector(
+      // Whole millimeters, so small errors in a file do not show.
+      [x - offset(0), y - Math.round(lowest * 1000) / 1000 + 0, z - offset(2)],
+      -MAX_POSITION,
+      MAX_POSITION,
+    ),
+  };
+  const next = insertObject(useScene.getState(), object);
+  edit(`Add ${next.objects[object.id].name}`, next, { selection: [object.id] });
+}
+
+const FIT_SIZE = 2;
+
+/** Scales a model so that its longest side is 2 meters. The file stays as is. */
+export function fitModelSize(id: ObjectId, { bounds }: ModelInfo) {
+  const { objects } = useScene.getState();
+  const object = objects[id];
+  const longest = Math.max(
+    ...bounds.max.map((value, axis) => value - bounds.min[axis]),
+  );
+  if (!object || !(longest > 0)) return;
+  const size = limit(FIT_SIZE / longest, MIN_SCALE, MAX_SCALE);
+  const [x, y, z] = object.transform.position;
+  // Keep the lowest point at the same height.
+  const change = bounds.min[1] * (object.transform.scale[1] - size);
+  setTransforms(
+    new Map([
+      [
+        id,
+        {
+          ...object.transform,
+          position: [x, y + change, z],
+          scale: [size, size, size],
+        },
+      ],
+    ]),
+    `Fit size of ${describe([id])}`,
+  );
+}
+
+/** Changes which clip a model plays. Null shows the model without a clip. */
+export function setAnimation(id: ObjectId, animation: ClipSettings | null) {
+  const scene = useScene.getState();
+  if (!scene.objects[id] || isLocked(scene, id)) return;
+  edit(
+    `Change animation of ${describe([id])}`,
+    patchObject(scene, id, { animation }),
+    { mergeKey: `${id}.animation` },
+  );
+}
+
 export function duplicateSelection() {
   const { data, newIds } = duplicateObjects(useScene.getState(), selectedIds());
   let next = data;
@@ -154,8 +224,7 @@ export function duplicateSelection() {
       transform: { ...transform, position: [x + 1, y, z] },
     });
   }
-  useScene.setState(next);
-  select(newIds);
+  edit(`Duplicate ${describe(selectedIds())}`, next, { selection: newIds });
 }
 
 export function deleteSelection() {
@@ -167,8 +236,8 @@ export function deleteSelection() {
 
   const removable = ids.filter(canDelete);
   const kept = ids.filter((id) => !canDelete(id));
-  useScene.setState(removeObjects(scene, removable));
-  select(kept);
+  // Shots that lose their camera need an answer from the user first.
+  void deleteWithCameras(removable);
   if (kept.length > 0) {
     useUi
       .getState()
@@ -193,7 +262,10 @@ export function renameObject(id: ObjectId, name: string) {
   const scene = useScene.getState();
   const text = name.trim();
   if (text && !isLocked(scene, id)) {
-    useScene.setState(patchObject(scene, id, { name: text }));
+    edit(
+      `Rename ${scene.objects[id].name} to ${text}`,
+      patchObject(scene, id, { name: text }),
+    );
   }
 }
 
@@ -202,13 +274,13 @@ export function renameObject(id: ObjectId, name: string) {
 export function setVisible(ids: ObjectId[], visible: boolean) {
   let next = useScene.getState();
   for (const id of ids) next = patchObject(next, id, { visible });
-  useScene.setState(next);
+  edit(`${visible ? "Show" : "Hide"} ${describe(ids)}`, next);
 }
 
 export function setLocked(ids: ObjectId[], locked: boolean) {
   let next = useScene.getState();
   for (const id of ids) next = patchObject(next, id, { locked });
-  useScene.setState(next);
+  edit(`${locked ? "Lock" : "Unlock"} ${describe(ids)}`, next);
 }
 
 export function activeObject(): SceneObject | undefined {
@@ -240,8 +312,19 @@ export function reparent(
   if (parentId && isLocked(scene, parentId)) return false;
 
   const { time } = usePlayback.getState();
-  useScene.setState(moveObjects(scene, movable, parentId, time, beforeId));
-  select(selectedIds());
+  const isReorder = movable.every(
+    (id) => scene.objects[id].parentId === parentId,
+  );
+  const place = parentId
+    ? `into ${scene.objects[parentId].name}`
+    : "to top level";
+  edit(
+    isReorder
+      ? `Reorder ${describe(movable)}`
+      : `Move ${describe(movable)} ${place}`,
+    moveObjects(scene, movable, parentId, time, beforeId),
+    { selection: selectedIds() },
+  );
   return true;
 }
 
@@ -275,14 +358,14 @@ export function unparentSelection() {
 }
 
 export function groupSelection() {
+  const ids = editableIds();
   const { data, groupId } = groupObjects(
     useScene.getState(),
-    editableIds(),
+    ids,
     usePlayback.getState().time,
   );
   if (!groupId) return;
-  useScene.setState(data);
-  select([groupId]);
+  edit(`Group ${describe(ids)}`, data, { selection: [groupId] });
 }
 
 /* Properties */
@@ -300,9 +383,24 @@ function isFiniteTransform({ position, rotation, scale }: Transform) {
   return [...position, ...rotation, ...scale].every(Number.isFinite);
 }
 
-/** Saves transforms from the inspector or from the gizmo. */
-export function setTransforms(transforms: Map<ObjectId, Transform>) {
-  let next = useScene.getState();
+const transformVerbs: Record<TransformKey, string> = {
+  position: "Move",
+  rotation: "Rotate",
+  scale: "Scale",
+};
+
+/** The history text for a transform, such as "Rotate Cube". */
+export function describeTransform(key: TransformKey, ids = selectedIds()) {
+  return `${transformVerbs[key]} ${describe(ids)}`;
+}
+
+/** Changes transforms from the inspector or from the gizmo. */
+export function setTransforms(
+  transforms: Map<ObjectId, Transform>,
+  label = `Transform ${describe([...transforms.keys()])}`,
+  mergeKey?: string,
+) {
+  let next: SceneData = useScene.getState();
   for (const [id, transform] of transforms) {
     if (isLocked(next, id) || !isFiniteTransform(transform)) continue;
     next = patchObject(next, id, {
@@ -313,7 +411,7 @@ export function setTransforms(transforms: Map<ObjectId, Transform>) {
       },
     });
   }
-  useScene.setState(next);
+  edit(label, next, { mergeKey });
 }
 
 export function setTransformValue(
@@ -323,34 +421,36 @@ export function setTransformValue(
 ) {
   const object = useScene.getState().objects[id];
   if (!object) return;
-  setTransforms(new Map([[id, { ...object.transform, [key]: vector }]]));
+  setTransforms(
+    new Map([[id, { ...object.transform, [key]: vector }]]),
+    describeTransform(key, [id]),
+    `${id}.${key}`,
+  );
 }
 
 /** Resets one transform value of the selection, or all of them. */
 export function resetTransforms(key?: TransformKey) {
   const { objects } = useScene.getState();
+  const ids = selectedIds();
   setTransforms(
     new Map(
-      selectedIds().map((id) => [
+      ids.map((id) => [
         id,
         key
           ? { ...objects[id].transform, [key]: defaultTransform[key] }
           : defaultTransform,
       ]),
     ),
-  );
-}
-
-export function setMaterial(id: ObjectId, patch: Partial<Material>) {
-  const scene = useScene.getState();
-  const material = scene.objects[id]?.material;
-  if (!material || isLocked(scene, id)) return;
-  useScene.setState(
-    patchObject(scene, id, { material: { ...material, ...patch } }),
+    `Reset ${key ?? "transform"} of ${describe(ids)}`,
   );
 }
 
 export function setEnvironment(patch: Partial<EnvironmentSettings>) {
-  const { environment } = useScene.getState();
-  useScene.setState({ environment: { ...environment, ...patch } });
+  const scene = useScene.getState();
+  const keys = Object.keys(patch).join(" and ");
+  edit(
+    `Change ${keys}`,
+    { ...scene, environment: { ...scene.environment, ...patch } },
+    { mergeKey: `environment.${keys}` },
+  );
 }

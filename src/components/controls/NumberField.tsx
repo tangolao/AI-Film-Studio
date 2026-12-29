@@ -1,5 +1,7 @@
-import { useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import { useRef } from "react";
+import type { PointerEvent } from "react";
+import { beginPointerGesture } from "../../history/pointerGesture";
+import { useNumberInput } from "./useNumberInput";
 
 type Props = {
   label: string;
@@ -12,18 +14,6 @@ type Props = {
   onChange: (value: number) => void;
 };
 
-/** Shows two decimals. The scene keeps the exact value. */
-function format(value: number) {
-  // Adding zero turns -0 into 0.
-  return String(Math.round(value * 100) / 100 + 0);
-}
-
-/** Reads a number. A comma also works as the decimal separator. */
-function parse(text: string) {
-  const clean = text.trim().replace(",", ".");
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : null;
-}
-
 export default function NumberField({
   label,
   axis,
@@ -34,41 +24,20 @@ export default function NumberField({
   disabled,
   onChange,
 }: Props) {
-  // The text while the user types. Null shows the current value.
-  const [draft, setDraft] = useState<string | null>(null);
+  const { limit, inputProps } = useNumberInput({
+    value,
+    min,
+    max,
+    step,
+    onChange,
+  });
   const drag = useRef<{ x: number; value: number } | null>(null);
-  const isInvalid = draft !== null && parse(draft) === null;
-
-  function limit(next: number) {
-    return Math.min(max, Math.max(min, next));
-  }
-
-  function commit() {
-    const next = draft === null ? null : parse(draft);
-    setDraft(null);
-    // Keep the exact value when the text did not change.
-    if (next !== null && draft !== format(value)) onChange(limit(next));
-  }
-
-  function handleKeys(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      commit();
-    } else if (event.key === "Escape") {
-      setDraft(null);
-    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-      event.preventDefault();
-      const size = event.shiftKey ? step * 10 : step;
-      const change = event.key === "ArrowUp" ? size : -size;
-      const current = draft === null ? value : (parse(draft) ?? value);
-      setDraft(null);
-      onChange(limit(current + change));
-    }
-  }
 
   function startDrag(event: PointerEvent<HTMLSpanElement>) {
     if (disabled || event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
+    beginPointerGesture(`Change ${label.toLowerCase()}`);
     drag.current = { x: event.clientX, value };
   }
 
@@ -91,19 +60,7 @@ export default function NumberField({
       >
         {axis.toUpperCase()}
       </span>
-      <input
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        aria-label={label}
-        aria-invalid={isInvalid || undefined}
-        value={draft ?? format(value)}
-        disabled={disabled}
-        onFocus={(event) => event.currentTarget.select()}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={handleKeys}
-      />
+      <input {...inputProps} aria-label={label} disabled={disabled} />
     </div>
   );
 }

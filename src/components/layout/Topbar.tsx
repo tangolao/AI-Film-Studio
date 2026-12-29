@@ -1,12 +1,24 @@
 import { ChevronDown, Clapperboard, Download, Menu } from "lucide-react";
 import { getCommand } from "../../commands/commands";
-import { mainMenu, snapMenu, themeMenu } from "../../commands/menus";
+import {
+  editMenu,
+  fileMenu,
+  mainMenu,
+  snapMenu,
+  themeMenu,
+} from "../../commands/menus";
 import { useTheme } from "../../store/useThemeStore";
 import { useUi } from "../../store/useUiStore";
 import { openMenuBelow } from "../../utils/contextMenu";
 import AddButton from "../controls/AddButton";
 import CommandButton from "../controls/CommandButton";
+import ProjectTitle from "../project/ProjectTitle";
 import LayoutControls from "./LayoutControls";
+
+const menus = [
+  { id: "file-menu", label: "File", entries: fileMenu },
+  { id: "edit-menu", label: "Edit", entries: editMenu },
+];
 
 export default function Topbar() {
   const theme = useTheme((state) => state.theme);
@@ -18,8 +30,35 @@ export default function Topbar() {
     <header className="studio-topbar" inert={fullscreen}>
       <h1 className="brand">
         <Clapperboard size={18} aria-hidden="true" />
-        AI Film Studio
+        <span>AI Film Studio</span>
       </h1>
+
+      <div className="button-group topbar-wide">
+        {menus.map(({ id, label, entries }) => (
+          <button
+            key={id}
+            id={id}
+            type="button"
+            className="button menu-button"
+            aria-haspopup="menu"
+            aria-expanded={openLabel === label}
+            onClick={(event) =>
+              openMenuBelow(event.currentTarget, label, entries)
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className="button-group topbar-wide"
+        role="group"
+        aria-label="History"
+      >
+        <CommandButton id="edit.undo" />
+        <CommandButton id="edit.redo" />
+      </div>
 
       <div
         className="button-group topbar-wide"
@@ -48,12 +87,10 @@ export default function Topbar() {
         </button>
       </div>
 
-      <p className="project-name">
-        <span>River Run</span> Sequence 01
-      </p>
+      <ProjectTitle />
 
       <div className="topbar-actions">
-        <div className="topbar-wide">
+        <div className="topbar-wide layout-controls">
           <LayoutControls />
         </div>
         <div className="button-group topbar-wide">

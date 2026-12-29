@@ -1,5 +1,6 @@
 import { Grid, Line } from "@react-three/drei";
 import { DoubleSide, type Vector3Tuple } from "three";
+import { useScene } from "../../../store/useSceneStore";
 import { useEditor, type View } from "../../../store/useEditorStore";
 
 /** Turns the grid toward the camera in the front and side views. */
@@ -13,8 +14,9 @@ export function GroundGrid() {
   const view = useEditor((state) => state.view);
   const distance = useEditor((state) => state.snap.distance);
   const isPerspective = view === "perspective";
+  const hasSky = useScene((state) => state.environment.preset === "river");
   // The front and side views show the bright sky, so they need dark lines.
-  const isOnWater = isPerspective || view === "top";
+  const isOnSky = hasSky && !isPerspective && view !== "top";
 
   return (
     <Grid
@@ -25,8 +27,8 @@ export function GroundGrid() {
       sectionSize={5}
       cellThickness={0.6}
       sectionThickness={1.1}
-      cellColor={isOnWater ? "#d9e6e4" : "#a08468"}
-      sectionColor={isOnWater ? "#ffffff" : "#6f5640"}
+      cellColor={isOnSky ? "#a08468" : "#d9e6e4"}
+      sectionColor={isOnSky ? "#6f5640" : "#ffffff"}
       fadeDistance={isPerspective ? 28 : 200}
       fadeStrength={1.5}
       side={DoubleSide}

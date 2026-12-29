@@ -3,15 +3,19 @@ import { getCommand } from "../commands/commands";
 import type { CommandId } from "../commands/types";
 import { useLayout } from "../store/useLayoutStore";
 import { useEditor } from "../store/useEditorStore";
+import { useHistory } from "../store/useHistoryStore";
 import { usePlayback } from "../store/usePlaybackStore";
+import { useProject } from "../store/useProjectStore";
 import { useScene } from "../store/useSceneStore";
 import { useTheme } from "../store/useThemeStore";
 import { useUi } from "../store/useUiStore";
 
 const stores = [
   useEditor,
+  useHistory,
   useLayout,
   usePlayback,
+  useProject,
   useScene,
   useTheme,
   useUi,
