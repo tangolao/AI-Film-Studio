@@ -1,10 +1,9 @@
 import { useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import { Vector3, type Group } from "three";
-import { isVisible } from "../../../scene/hierarchy";
 import { getNode } from "../../../scene/runtime";
 import type { ObjectId } from "../../../scene/types";
-import { useScene } from "../../../store/useSceneStore";
+import { visibleAt } from "../../../sequence/evaluate";
+import { useFrameUpdate } from "../../../sequence/runtime";
 
 const scale = new Vector3();
 
@@ -12,12 +11,12 @@ const scale = new Vector3();
 export default function SkimmerShadow({ id }: { id: ObjectId }) {
   const ref = useRef<Group>(null);
 
-  useFrame(() => {
+  useFrameUpdate((scene, time) => {
     const node = getNode(id);
     const shadow = ref.current;
     if (!node || !shadow) return;
 
-    shadow.visible = isVisible(useScene.getState(), id);
+    shadow.visible = visibleAt(scene, id, time);
     node.getWorldPosition(shadow.position);
     shadow.position.y = -0.03;
     node.getWorldScale(scale);

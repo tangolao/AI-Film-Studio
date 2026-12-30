@@ -9,6 +9,7 @@ const partKeys: Record<keyof SceneData, true> = {
   environment: true,
   render: true,
   film: true,
+  sequence: true,
 };
 const keys = Object.keys(partKeys) as (keyof SceneData)[];
 

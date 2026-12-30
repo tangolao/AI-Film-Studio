@@ -75,6 +75,14 @@ export function endGesture() {
   record(gesture.label, gesture.before, null);
 }
 
+/** Stops a drag and goes back to how everything was before it. */
+export function cancelGesture() {
+  const { gesture } = useHistory.getState();
+  if (!gesture) return;
+  showSnapshot(gesture.before);
+  useHistory.setState({ gesture: null });
+}
+
 export function canUndo() {
   const { position, gesture } = useHistory.getState();
   return position > 0 && !gesture;

@@ -20,8 +20,11 @@ import {
   toolTransforms,
   useEditor,
 } from "../../../store/useEditorStore";
+import { useIsMoved } from "../../../sequence/useIsMoved";
+import { isMovedByTimeline } from "../../../sequence/actions";
 import { usePlayback } from "../../../store/usePlaybackStore";
 import { useScene } from "../../../store/useSceneStore";
+import { useSequenceView } from "../../../store/useSequenceView";
 
 type Drag = {
   position: Vector3;
@@ -129,12 +132,16 @@ export default function TransformGizmo() {
   const isViewed = useEditor(
     (state) => state.view === "camera" && id === viewedCameraId(),
   );
+  const isMoved = useIsMoved(id);
+  const isEditingMotion = useSequenceView((state) => state.handle !== null);
   const node = useNode(id);
   const drag = useRef<Drag | null>(null);
 
   if (!id || !node || !canEdit || tool === "select") return null;
   // The view cannot hold on to the camera that it looks through.
   if (playing || isViewed) return null;
+  // The timeline decides about this place, so a drag would have no effect.
+  if (isMoved || isEditingMotion) return null;
 
   const usesGrid = snap.enabled && snap.target === "grid";
 
@@ -155,6 +162,7 @@ export default function TransformGizmo() {
       others: others.flatMap((otherId) => {
         const other = getNode(otherId);
         if (!other || isLocked(scene, otherId)) return [];
+        if (isMovedByTimeline(otherId)) return [];
         other.updateWorldMatrix(true, false);
         return [
           { id: otherId, node: other, world: other.matrixWorld.clone() },

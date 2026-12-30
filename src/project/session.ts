@@ -381,7 +381,7 @@ export async function importProject(content: string): Promise<boolean> {
     return false;
   }
 
-  return openImportedProject(result.project);
+  return openImportedProject(result.project, undefined, result.warnings);
 }
 
 /**
@@ -391,6 +391,8 @@ export async function importProject(content: string): Promise<boolean> {
 export async function openImportedProject(
   imported: Project,
   prepare: (project: Project) => Promise<Project> = async (project) => project,
+  /** Problems of the file. The user has to know what is not the same. */
+  warnings: string[] = [],
 ): Promise<boolean> {
   if (!(await canLeaveProject())) return false;
   let project = await prepare(imported);
@@ -411,7 +413,21 @@ export async function openImportedProject(
         : `Imported ${project.name}`,
     );
   }
+  if (warnings.length > 0) await showImportWarnings(warnings);
   return true;
+}
+
+const MAX_WARNINGS = 5;
+
+/** The file itself is unchanged, so the user can still go back to it. */
+async function showImportWarnings(warnings: string[]) {
+  const more = warnings.length - MAX_WARNINGS;
+  await useUi.getState().ask({
+    title: "Parts of this project were damaged",
+    text: `The studio left these parts out or replaced them: ${warnings.slice(0, MAX_WARNINGS).join(" ")}${more > 0 ? ` There are ${more} more.` : ""} Your file was not changed, so keep it.`,
+    actions: [],
+    cancelLabel: "Close",
+  });
 }
 
 /** Counts the models and textures that have no files in the library. */

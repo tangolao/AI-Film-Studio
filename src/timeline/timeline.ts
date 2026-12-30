@@ -1,5 +1,11 @@
 import type { Shot } from "../cinema/types";
 
+/**
+ * Sums of seconds have tiny errors. A cut on a frame must not come one frame
+ * late because of them.
+ */
+export const TIME_ERROR = 1e-6;
+
 export function durationOf(shots: Shot[]) {
   return shots.reduce((total, shot) => total + shot.duration, 0);
 }
@@ -13,7 +19,7 @@ export function shotIndexAt(shots: Shot[], time: number) {
   let end = 0;
   for (const [index, shot] of shots.entries()) {
     end += shot.duration;
-    if (time < end) return index;
+    if (time < end - TIME_ERROR) return index;
   }
   return shots.length - 1;
 }

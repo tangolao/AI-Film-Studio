@@ -119,7 +119,7 @@ Details and limits are in [LIGHTING.md](LIGHTING.md).
 Not part of this phase: light keyframes, rain, volumetric light, and reflections
 between objects.
 
-## Phase 7: Cinematic camera system (done, waiting for approval)
+## Phase 7: Cinematic camera system (done)
 
 - [x] Perspective and orthographic cameras as scene objects
 - [x] Camera inspector with lens, sensor, aspect ratio, focus, and blur
@@ -141,24 +141,39 @@ between objects.
 Details and limits are in [CAMERAS.md](CAMERAS.md).
 Not part of this phase: camera paths, keyframes, dissolves, and video export.
 
-## Phase 8: Animation and timeline
+## Phase 8: Timeline and animation sequencer (done, waiting for approval)
 
-- [~] Playback controls and shots with cuts, order, and length
-- [~] One clip for each model, with speed and repeat
-- [ ] Tracks, keyframes, curves, blending, and zoom
-- [x] Edit shots, with undo (done in phase 7)
+- [x] Tracks for animation, motion, visibility, lights, the world, and events
+- [x] Shots in the timeline, with `film.shots` as their only source
+- [x] Add, move, trim, split, copy, blend, and turn off clips
+- [x] Drag from the library, between tracks, and at the edges, with snapping
+- [x] Groups, mute, solo, lock, markers, and a playback range
+- [x] Six frame rates, timecode, five playback speeds, and any film length
+- [x] Movements from A to B with paths and handles in the 3D view
+- [x] Crossfades that only depend on the time
+- [x] The same frame in the view, previews, and PNG, from every direction
+- [x] Timeline tab in the Inspector
+- [x] Four starter films with tracks and clips
+- [x] Schema version 6 with migration
+
+Details, rules, and limits are in [TIMELINE.md](TIMELINE.md).
+Not part of this phase: keyframes, curves, audio, and video export.
+
+## Phase 9: Keyframe animation and curve editor
+
 - [ ] Keyframes for cameras, focus, lights, and objects
+- [ ] Curves and curved paths
 
-## Phase 9: Character studio
+## Phase 10: Character studio
 
 - [~] Bones, clips, and face shapes are found during import and kept
 - [ ] Poses, expressions, dialogue, and lip sync
 
-## Phase 10: AI integration
+## Phase 11: AI integration
 
 - [ ] Not started. Paid services need approval first.
 
-## Phase 11: Rendering and export
+## Phase 12: Rendering and export
 
 - [~] Image export (PNG in any shape, up to 8192 pixels). Frames of the film can
   already be drawn for any time
@@ -258,7 +273,7 @@ Not part of this phase: camera paths, keyframes, dissolves, and video export.
   helper of Three.js takes over the render call and draws every mesh a second
   time, pushed outwards. Hard edges, such as on furniture, break open that way.
   A pass over the finished image fits better, and belongs to the rendering phase.
-- **Clips are a function of time.** `ModelInstance` sets the clip to the time of
+- **Clips are a function of time.** `PosePlayer` sets every clip to the time of
   the timeline and does not add up frame times. Every frame is repeatable, which
   video export needs.
 - **The preview is separate.** It loads its own copy of the model in its own
@@ -281,6 +296,13 @@ Not part of this phase: camera paths, keyframes, dissolves, and video export.
   camera from the scene and the time only. See [CAMERAS.md](CAMERAS.md).
 - **Shots are part of the scene data.** Cameras and shots point to each other, so
   one undo step can change both.
+- **The timeline is part of the scene data too.** It uses whole frames, and one
+  evaluator gives the places, poses, lights, and world of any time. `worldMatrix`
+  includes movements, so cameras, targets, and focus follow without extra code.
+  See [TIMELINE.md](TIMELINE.md).
+- **Asking is not doing.** `isDisabled` and `isActive` of a command run after every
+  change. They must never change a store, or the page hangs. A test checks this
+  for all commands.
 
 ## Known limits
 
@@ -297,7 +319,7 @@ Not part of this phase: camera paths, keyframes, dissolves, and video export.
 - Objects with the same model are drawn one by one. Hundreds of copies are slow.
 - Lights inside a model also light the scene.
 - Lighting limits are in [LIGHTING.md](LIGHTING.md), and camera limits are in
-  [CAMERAS.md](CAMERAS.md).
+  [CAMERAS.md](CAMERAS.md). Timeline limits are in [TIMELINE.md](TIMELINE.md).
 - Glass (transmission) draws the scene one more time.
 - Without texture coordinates (UV), an image shows as one flat color. The starter
   furniture and environments have none.

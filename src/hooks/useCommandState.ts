@@ -7,7 +7,9 @@ import { useHistory } from "../store/useHistoryStore";
 import { usePlayback } from "../store/usePlaybackStore";
 import { useProject } from "../store/useProjectStore";
 import { useScene } from "../store/useSceneStore";
+import { useSequenceView } from "../store/useSequenceView";
 import { useTheme } from "../store/useThemeStore";
+import { useTimeline } from "../store/useTimelineStore";
 import { useUi } from "../store/useUiStore";
 
 const stores = [
@@ -17,7 +19,9 @@ const stores = [
   usePlayback,
   useProject,
   useScene,
+  useSequenceView,
   useTheme,
+  useTimeline,
   useUi,
 ];
 

@@ -29,6 +29,7 @@ export function assetIdsInScene(scene: unknown): Set<AssetId> {
     objects?: unknown;
     materials?: unknown;
     environment?: unknown;
+    sequence?: unknown;
   } | null;
   const ids = new Set<AssetId>();
   for (const object of valuesOf(data?.objects) as RawObject[]) {
@@ -44,7 +45,21 @@ export function assetIdsInScene(scene: unknown): Set<AssetId> {
   }
   const image = imageOfWorld(data?.environment);
   if (image) ids.add(image);
+  animationSources(data?.sequence).forEach((id) => ids.add(id));
   return ids;
+}
+
+/** The models whose animations are in the timeline. */
+function animationSources(sequence: unknown): AssetId[] {
+  const { tracks } = (sequence ?? {}) as { tracks?: unknown };
+  return valuesOf(tracks)
+    .flatMap((track) => valuesOf((track as { clips?: unknown } | null)?.clips))
+    .flatMap((clip) => {
+      const { source } = (clip ?? {}) as {
+        source?: { assetId?: unknown } | null;
+      };
+      return typeof source?.assetId === "string" ? [source.assetId] : [];
+    });
 }
 
 /** The HDR image that a world uses. */
@@ -86,10 +101,23 @@ export function replaceAssetIds(
     style: replaceTextureIds(item.style, newIds),
     start: item.start && replaceTextureIds(item.start, newIds),
   }));
+  const { sequence } = project.scene;
+  const tracks = sequence.tracks.map((track) => ({
+    ...track,
+    clips: track.clips.map((clip) =>
+      clip.kind === "animation"
+        ? {
+            ...clip,
+            source: { ...clip.source, assetId: replace(clip.source.assetId) },
+          }
+        : clip,
+    ),
+  }));
   return {
     ...project,
     scene: {
       ...project.scene,
+      sequence: { ...sequence, tracks },
       materials: Object.fromEntries(materials.map((item) => [item.id, item])),
       environment: {
         ...project.scene.environment,

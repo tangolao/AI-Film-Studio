@@ -1,17 +1,22 @@
 import { create } from "zustand";
-import { durationOf, shotIndexAt } from "../timeline/timeline";
+import { filmDuration } from "../sequence/time";
+import { shotIndexAt } from "../timeline/timeline";
 import { useScene } from "./useSceneStore";
 
 type TimelineStore = {
   playbackSpeed: number;
+  loop: boolean;
   setPlaybackSpeed: (speed: number) => void;
+  setLoop: (loop: boolean) => void;
 };
 
 // Saved with the project. The shots are in the scene, so they have undo. The
 // current time is in usePlaybackStore.
 export const useTimeline = create<TimelineStore>((set) => ({
   playbackSpeed: 1,
+  loop: false,
   setPlaybackSpeed: (playbackSpeed) => set({ playbackSpeed }),
+  setLoop: (loop) => set({ loop }),
 }));
 
 export function currentShots() {
@@ -23,7 +28,7 @@ export function useShots() {
 }
 
 export function currentDuration() {
-  return durationOf(currentShots());
+  return filmDuration(useScene.getState());
 }
 
 export function currentShotIndex(time: number) {

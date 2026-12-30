@@ -62,7 +62,6 @@
     grid-column: 1 / -1;
     grid-row: 4;
     height: var(--timeline-size);
-    overflow: auto;
   }
 }
 
@@ -161,21 +160,11 @@
   }
 
   .studio-timeline {
-    min-height: 180px;
+    flex: none;
+    height: 380px;
   }
 
   .studio-inspector {
     order: 2;
-  }
-
-  /* The timecode moves below the buttons. */
-  .transport {
-    grid-template-columns: 1fr auto;
-  }
-
-  .transport .button-group {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: space-between;
   }
 }

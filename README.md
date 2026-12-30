@@ -28,6 +28,12 @@ imported files stay in the browser.
 - Camera movements such as pan, dolly, orbit, and crane
 - Hard cuts and smooth camera flights between shots
 
+**Timeline and animation**
+
+- Tracks for animations, movements, visibility, lights, and the world
+- Characters that walk from A to B while a camera follows them
+- Blends between animations, frame-accurate editing, snapping, and markers
+
 **Lighting and materials**
 
 - Six light types, 12 lighting presets, and shadows
@@ -105,6 +111,7 @@ src/
   scene/        Scene data and pure functions that change it
   history/      Undo and redo
   cinema/       Cameras, lenses, shots, and film evaluation
+  sequence/     Timeline data, editing, and evaluation
   lighting/     Lights, sky, and time of day
   materials/    Materials and textures
   rendering/    Renderer and image effects

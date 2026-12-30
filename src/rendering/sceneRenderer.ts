@@ -101,7 +101,13 @@ export class SceneRenderer {
    * Draws a small picture, such as the camera preview, and copies it to another
    * canvas. It uses a corner of the 3D view, which must be drawn again after.
    */
-  renderSmall(view: View, profile: QualityProfile, target: HTMLCanvasElement) {
+  renderSmall(
+    view: View,
+    profile: QualityProfile,
+    target: HTMLCanvasElement,
+    /** The scene shows another moment, so its shadows are different too. */
+    hasNewShadows = false,
+  ) {
     const { gl } = this.parts;
     const buffer = gl.getDrawingBufferSize(new Vector2());
     const fit = Math.min(1, buffer.x / target.width, buffer.y / target.height);
@@ -116,6 +122,7 @@ export class SceneRenderer {
     gl.setViewport(...area);
     gl.setScissor(...area);
     gl.setScissorTest(true);
+    if (hasNewShadows) gl.shadowMap.needsUpdate = true;
     this.draw(view, profile, { withHelpers: false, isTransparent: false, size });
     pen.clearRect(0, 0, target.width, target.height);
     pen.drawImage(

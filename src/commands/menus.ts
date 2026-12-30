@@ -104,16 +104,6 @@ export const outlinerMenu: MenuEntry[] = [
   ...panelMenu,
 ];
 
-export const timelineMenu: MenuEntry[] = [
-  "playback.toggle",
-  "playback.start",
-  "playback.previousShot",
-  "playback.nextShot",
-  "separator",
-  "panel.timeline",
-  "layout.reset",
-];
-
 export const fileMenu: MenuEntry[] = [
   "file.new",
   "file.open",

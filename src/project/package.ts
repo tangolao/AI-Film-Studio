@@ -286,6 +286,8 @@ export type PackageContent = {
   assets: PackedAsset[];
   /** Names of files that are not in the package. */
   missing: string[];
+  /** Damaged parts of the project that were left out or replaced. */
+  warnings: string[];
 };
 
 /** Reads and checks a whole package. Nothing is saved here. */
@@ -319,5 +321,5 @@ export async function readPackage(data: Uint8Array): Promise<PackageContent> {
       thumbnail: image ? new Blob([image], { type: "image/webp" }) : null,
     });
   }
-  return { project, assets, missing };
+  return { project, assets, missing, warnings: result.warnings };
 }

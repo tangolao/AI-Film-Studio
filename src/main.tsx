@@ -10,6 +10,7 @@ import "./styles/assets.css";
 import "./styles/materials.css";
 import "./styles/lighting.css";
 import "./styles/cinema.css";
+import "./styles/timeline.css";
 
 import App from "./App.tsx";
 import { createIndexedDbAssetStorage } from "./assets/indexedDbAssetStorage";

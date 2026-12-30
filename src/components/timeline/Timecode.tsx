@@ -1,15 +1,17 @@
+import { filmFrames, formatTimecode, frameAt } from "../../sequence/time";
 import { usePlayback } from "../../store/usePlaybackStore";
-import { useShots } from "../../store/useTimelineStore";
-import { durationOf } from "../../timeline/timeline";
-import { formatTime } from "../../utils/playback";
+import { useScene } from "../../store/useSceneStore";
 
+/** Shows the playhead over the picture, where nothing can be typed. */
 export default function Timecode() {
-  const time = usePlayback((state) => state.time);
-  const duration = durationOf(useShots());
+  const fps = useScene((state) => state.sequence.fps);
+  const length = useScene(filmFrames);
+  const frame = usePlayback((state) => frameAt(state.time, fps));
 
   return (
     <p className="timecode">
-      <strong>{formatTime(time)}</strong> / {formatTime(duration)}
+      <strong>{formatTimecode(frame, fps)}</strong> /{" "}
+      {formatTimecode(length, fps)}
     </p>
   );
 }

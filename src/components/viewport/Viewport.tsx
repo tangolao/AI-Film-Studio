@@ -6,6 +6,7 @@ import { qualityProfiles } from "../../rendering/settings";
 import { useCameraShape } from "../../hooks/useCameraShape";
 import { useViewportDrop } from "../../hooks/useViewportDrop";
 import { useViewportPointer } from "../../hooks/useViewportPointer";
+import { applyFrame } from "../../sequence/runtime";
 import { usePlayback } from "../../store/usePlaybackStore";
 import { useEditor } from "../../store/useEditorStore";
 import { usePreferences } from "../../store/usePreferencesStore";
@@ -21,9 +22,15 @@ import RenderLoop from "./RenderLoop";
 import SceneObjects from "./objects/SceneObjects";
 import ViewportOverlay from "./ViewportOverlay";
 
-/** Moves the playback time. It works without any object in the scene. */
+/**
+ * Moves the playback time and then the whole scene. It runs before everything
+ * else, so helpers and cameras always see the current frame.
+ */
 function PlaybackClock() {
-  useFrame((_, delta) => usePlayback.getState().tick(delta));
+  useFrame((_, delta) => {
+    usePlayback.getState().tick(delta);
+    applyFrame(usePlayback.getState().time);
+  }, -10);
   return null;
 }
 

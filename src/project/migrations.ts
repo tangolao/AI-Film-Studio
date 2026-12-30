@@ -2,6 +2,7 @@ import { riverWorld, studioWorld } from "../lighting/values";
 import { originalStyle } from "../materials/style";
 import { defaultRender } from "../rendering/settings";
 import { createId } from "../scene/factory";
+import { emptySequence } from "../sequence/values";
 import { viewpointFlight } from "../types/studio";
 import { SCHEMA_VERSION } from "./types";
 
@@ -122,6 +123,14 @@ export const migrations: Record<number, Migration> = {
       camera: { ...camera, cameraId: null },
     };
   },
+  // Version 6 added the timeline with tracks. It starts empty. The clip that an
+  // object plays stays where it was, as the animation below all tracks, so an
+  // old film keeps its look and its timing.
+  5: (project) => ({
+    ...project,
+    scene: { ...(project.scene as object), sequence: emptySequence },
+    timeline: { ...(project.timeline as object), loop: false },
+  }),
 };
 
 /** Runs all steps up to the target version. Throws when a step is missing. */

@@ -208,7 +208,10 @@ export async function importModel(name: string): Promise<ModelAsset> {
 
 /** Turns a new project into the shape of version 4, before cameras. */
 export function toVersion4(project: Project) {
-  const { film, render, ...scene } = structuredClone(project.scene);
+  const { film, render, sequence: _sequence, ...scene } = structuredClone(
+    project.scene,
+  );
+  const { loop: _loop, ...timeline } = project.timeline;
   const { cameraId: _, ...camera } = project.camera;
   const {
     exportSource: _source,
@@ -231,7 +234,7 @@ export function toVersion4(project: Project) {
       ),
     },
     timeline: {
-      ...project.timeline,
+      ...timeline,
       shots: film.shots.map(({ id, name, duration, viewpoint }) => ({
         id,
         name,

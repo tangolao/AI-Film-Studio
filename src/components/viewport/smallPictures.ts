@@ -24,6 +24,8 @@ type DrawPicture = (
   canvas: HTMLCanvasElement,
   pose: CameraPose,
   length: number,
+  /** Another moment than the playhead. */
+  time: number | null,
 ) => void;
 
 /**
@@ -68,7 +70,7 @@ export function createSmallPictures() {
         // A new canvas is empty, also when the camera is the same.
         if (key !== lastKey || canvas.dataset.drawn !== "true") isSettled = false;
         if (pose && !isSettled) {
-          drawPicture(canvas, pose, isFast ? PREVIEW_SIZE : PREVIEW_SIZE * 0.6);
+          drawPicture(canvas, pose, isFast ? PREVIEW_SIZE : PREVIEW_SIZE * 0.6, null);
           canvas.dataset.drawn = "true";
           lastKey = key;
           drawnAt = now;
@@ -81,7 +83,7 @@ export function createSmallPictures() {
       if (canRest && now - changedAt > THUMBNAIL_DELAY) {
         const next = takeThumbnail();
         if (next?.pose) {
-          drawPicture(next.canvas, next.pose, THUMBNAIL_SIZE);
+          drawPicture(next.canvas, next.pose, THUMBNAIL_SIZE, next.time);
           hasMemory = true;
         }
       }

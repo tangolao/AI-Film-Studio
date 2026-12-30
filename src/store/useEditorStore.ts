@@ -32,7 +32,13 @@ export type SnapSettings = {
   scale: number;
 };
 
-export const inspectorTabs = ["object", "material", "world", "render"] as const;
+export const inspectorTabs = [
+  "object",
+  "material",
+  "world",
+  "render",
+  "timeline",
+] as const;
 export type InspectorTab = (typeof inspectorTabs)[number];
 
 export const previewSources = ["film", "active", "selected"] as const;

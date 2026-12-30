@@ -32,7 +32,7 @@ function readCamera(): CameraSettings {
 export function readLiveProject(): Project {
   const { id, name, createdAt, modifiedAt, metadata } = useProject.getState();
   const scene = pickScene(useScene.getState());
-  const { playbackSpeed } = useTimeline.getState();
+  const { playbackSpeed, loop } = useTimeline.getState();
   return {
     format: PROJECT_FORMAT,
     schemaVersion: SCHEMA_VERSION,
@@ -43,7 +43,7 @@ export function readLiveProject(): Project {
     scene,
     assets: describeAssets(scene),
     camera: readCamera(),
-    timeline: { playbackSpeed },
+    timeline: { playbackSpeed, loop },
     metadata,
   };
 }

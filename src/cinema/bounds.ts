@@ -1,8 +1,8 @@
 import { Box3, Matrix4, Vector3 } from "three";
-import { isVisible } from "../scene/hierarchy";
 import { worldMatrix } from "../scene/matrices";
 import type { ObjectId, SceneData, SceneObject } from "../scene/types";
 import type { ModelInfo } from "../assets/types";
+import { visibleAt } from "../sequence/evaluate";
 
 /*
  * The size of objects from the scene data alone. Animations are not in here, so
@@ -43,7 +43,7 @@ function boxIn(
   const visit = (objectId: ObjectId) => {
     const object = scene.objects[objectId];
     const box = ownBox(object, findBounds);
-    if (box && isVisible(scene, objectId)) {
+    if (box && visibleAt(scene, objectId, time)) {
       const matrix = toSpace
         .clone()
         .multiply(worldMatrix(scene, objectId, time));

@@ -12,6 +12,7 @@ import type {
   SceneMaterial,
 } from "../materials/types";
 import type { RenderSettings } from "../rendering/types";
+import type { SequenceData } from "../sequence/types";
 
 export type ObjectId = string;
 export type Vector = [number, number, number];
@@ -107,4 +108,6 @@ export type SceneData = {
   render: RenderSettings;
   /** The shots and the main camera. */
   film: FilmSettings;
+  /** Tracks, clips, and markers over the shots. */
+  sequence: SequenceData;
 };

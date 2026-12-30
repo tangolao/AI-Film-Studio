@@ -3,6 +3,7 @@ import { usePlayback } from "../../../store/usePlaybackStore";
 import CameraHelpers from "./CameraHelpers";
 import { GroundGrid, WorldAxes } from "./GroundGrid";
 import LightHelpers from "./LightHelpers";
+import MotionPaths from "./MotionPaths";
 import SelectionHighlight from "./SelectionHighlight";
 import TransformGizmo from "./TransformGizmo";
 
@@ -21,6 +22,7 @@ export default function EditorHelpers() {
       {showAxes && <WorldAxes />}
       {showLights && <LightHelpers />}
       {showCameras && <CameraHelpers />}
+      <MotionPaths />
       <SelectionHighlight />
       <TransformGizmo />
     </>

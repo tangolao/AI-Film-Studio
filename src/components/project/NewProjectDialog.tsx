@@ -6,8 +6,12 @@ import {
   Cat,
   Clapperboard,
   Flower2,
+  Footprints,
+  LampFloor,
+  MessageCircle,
   MessagesSquare,
   MoonStar,
+  PawPrint,
   PersonStanding,
   Sofa,
   Sunset,
@@ -35,6 +39,13 @@ const films: typeof options = [
   { id: "garden-film", Icon: Trees },
 ];
 
+const sequences: typeof options = [
+  { id: "talk-sequence", Icon: MessageCircle },
+  { id: "cats-sequence", Icon: PawPrint },
+  { id: "walk-sequence", Icon: Footprints },
+  { id: "light-sequence", Icon: LampFloor },
+];
+
 export default function NewProjectDialog() {
   const setDialog = useUi((state) => state.setProjectDialog);
   const [template, setTemplate] = useState<TemplateId>("empty");
@@ -58,6 +69,7 @@ export default function NewProjectDialog() {
           [
             ["Start with a scene", options],
             ["Start with a film, with cameras and shots", films],
+            ["Start with a timeline, with tracks and clips", sequences],
           ] as const
         ).map(([title, items]) => (
           <fieldset key={title} className="template-list is-wide">

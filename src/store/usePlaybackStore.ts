@@ -1,6 +1,7 @@
 import { create } from "zustand";
+import { playSpan } from "../sequence/time";
+import { useScene } from "./useSceneStore";
 import {
-  currentDuration,
   currentShotIndex,
   useShots,
   useTimeline,
@@ -25,9 +26,15 @@ export const usePlayback = create<PlaybackStore>((set, get) => ({
   tick: (delta) => {
     const { time, playing, stopAt } = get();
     if (!playing) return;
-    const next = time + delta * useTimeline.getState().playbackSpeed;
-    const end = Math.min(currentDuration(), stopAt ?? Infinity);
-    set({ time: Math.min(end, next), playing: next < end });
+    const { playbackSpeed, loop } = useTimeline.getState();
+    const next = time + delta * playbackSpeed;
+    const span = playSpan(useScene.getState());
+    // A part that plays on its own can be outside of the range.
+    const end = stopAt ?? span.end;
+    if (next < end) set({ time: next });
+    else if (loop && stopAt === null && span.end > span.start) {
+      set({ time: span.start + ((next - end) % (span.end - span.start)) });
+    } else set({ time: end, playing: false });
   },
 }));
 

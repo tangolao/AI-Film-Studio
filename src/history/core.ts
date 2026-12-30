@@ -32,6 +32,12 @@ export function isSameScene(a: SceneData, b: SceneData): boolean {
   if (a.film !== b.film && JSON.stringify(a.film) !== JSON.stringify(b.film)) {
     return false;
   }
+  if (
+    a.sequence !== b.sequence &&
+    JSON.stringify(a.sequence) !== JSON.stringify(b.sequence)
+  ) {
+    return false;
+  }
   if (JSON.stringify(a.render) !== JSON.stringify(b.render)) return false;
   return isSameList(a.objects, b.objects) && isSameList(a.materials, b.materials);
 }

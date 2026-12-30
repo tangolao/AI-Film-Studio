@@ -2,9 +2,14 @@ import type { ModelAsset } from "../assets/types";
 import type { SceneData } from "../scene/types";
 import { buildScene, cinematicScenes, type SceneRecipe } from "./cinematicScenes";
 import { filmScenes } from "./filmScenes";
+import { sequenceFilms } from "./sequenceFilms";
 
 /** All scenes that need starter models. */
-export const readyScenes = { ...cinematicScenes, ...filmScenes };
+export const readyScenes = {
+  ...cinematicScenes,
+  ...filmScenes,
+  ...sequenceFilms,
+};
 export type ReadySceneId = keyof typeof readyScenes;
 
 const recipeOf = (id: ReadySceneId): SceneRecipe => readyScenes[id];

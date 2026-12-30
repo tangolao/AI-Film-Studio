@@ -6,18 +6,26 @@ import { registerThumbnail } from "../../cinema/previews";
 export default function FilmPicture({
   label,
   readPose,
+  readTime,
   onOpen,
 }: {
   label: string;
   readPose: () => CameraPose | null;
+  /** The moment of the picture. Without it, the picture shows the playhead. */
+  readTime?: () => number;
   onOpen: () => void;
 }) {
-  const latest = useRef(readPose);
+  const latest = useRef({ readPose, readTime });
   useEffect(() => {
-    latest.current = readPose;
-  }, [readPose]);
+    latest.current = { readPose, readTime };
+  }, [readPose, readTime]);
   const connect = useCallback((canvas: HTMLCanvasElement | null) => {
-    if (canvas) return registerThumbnail(canvas, () => latest.current());
+    if (!canvas) return;
+    return registerThumbnail(
+      canvas,
+      () => latest.current.readPose(),
+      () => latest.current.readTime?.() ?? null,
+    );
   }, []);
 
   return (

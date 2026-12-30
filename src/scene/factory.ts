@@ -4,14 +4,17 @@ import { createCameraData } from "../cinema/values";
 import type { LightSettings, LightType } from "../lighting/types";
 import { newWorld, riverWorld } from "../lighting/values";
 import { defaultRender } from "../rendering/settings";
+import { emptySequence } from "../sequence/values";
 import { defaultShots } from "../types/studio";
+import { createId } from "./id";
 import type {
-  ObjectId,
   PrimitiveKind,
   SceneData,
   SceneObject,
   Transform,
 } from "./types";
+
+export { createId };
 
 export const defaultTransform: Transform = {
   position: [0, 0, 0],
@@ -27,13 +30,6 @@ const primitiveNames: Record<PrimitiveKind, string> = {
   plane: "Plane",
   torus: "Torus",
 };
-
-export function createId(): ObjectId {
-  const bytes = crypto.getRandomValues(new Uint8Array(8));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
-}
 
 /** Returns "Cube", then "Cube 2", "Cube 3", and so on. */
 export function uniqueName(data: SceneData, wanted: string): string {
@@ -125,6 +121,7 @@ export function createEmptyScene(): SceneData {
     environment: { ...newWorld, preset: "empty", altitude: 1.1 },
     render: defaultRender,
     film: { shots: defaultShots, activeCameraId: null },
+    sequence: emptySequence,
   };
 }
 
@@ -145,5 +142,6 @@ export function createRiverRunScene(): SceneData {
     environment: { ...riverWorld, preset: "river", altitude: 1.1 },
     render: defaultRender,
     film: { shots: defaultShots, activeCameraId: null },
+    sequence: emptySequence,
   };
 }

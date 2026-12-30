@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { LightType } from "../lighting/types";
 import type { PrimitiveKind } from "../scene/types";
+import type { TrackKind } from "../sequence/types";
 import type { Guide, OrthographicView, Tool } from "../store/useEditorStore";
 
 export type Shortcut = {
@@ -12,6 +13,7 @@ export type Shortcut = {
 
 export type CommandGroup =
   | "Playback"
+  | "Timeline"
   | "Tools"
   | "Object"
   | "Add"
@@ -36,9 +38,55 @@ export type Command = {
   isChoice?: boolean;
   /** Hides commands that do not fit the open project. */
   isHidden?: () => boolean;
+  /**
+   * The shortcut only works while this is true, for example after a click in
+   * the timeline. Another command can then use the same key.
+   */
+  isAvailable?: () => boolean;
 };
 
+export type TimelineCommandId =
+  | "clip.delete"
+  | "clip.duplicate"
+  | "clip.copy"
+  | "clip.cut"
+  | "clip.paste"
+  | "clip.selectAll"
+  | "clip.deselect"
+  | "clip.split"
+  | "clip.trimStart"
+  | "clip.trimEnd"
+  | "clip.nudgeLeft"
+  | "clip.nudgeRight"
+  | "clip.blend"
+  | "clip.enabled"
+  | `track.add.${TrackKind}`
+  | "marker.add"
+  | "timeline.snap"
+  | "timeline.follow"
+  | "timeline.paths"
+  | "timeline.zoomIn"
+  | "timeline.zoomOut"
+  | "timeline.fit"
+  | "timeline.zoomSelection"
+  | "timeline.showPlayhead"
+  | "timeline.fitDuration"
+  | "playback.stop"
+  | "playback.restart"
+  | "playback.end"
+  | "playback.loop"
+  | "playback.previousMarker"
+  | "playback.nextMarker"
+  | "playback.previousEdge"
+  | "playback.nextEdge"
+  | "playback.rangeStart"
+  | "playback.rangeEnd"
+  | "playback.rangeSelection"
+  | "playback.rangeClear"
+  | `playback.speed.${0.25 | 0.5 | 1 | 1.5 | 2}`;
+
 export type StaticCommandId =
+  | TimelineCommandId
   | `tool.${Tool}`
   | "tool.localSpace"
   | "tool.snap"

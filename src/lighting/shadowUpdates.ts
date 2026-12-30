@@ -10,6 +10,14 @@ export function refreshShadows() {
   version += 1;
 }
 
+/**
+ * Draws the shadows again for a picture of another moment. The scene itself did
+ * not change, so other pictures stay as they are.
+ */
+export function redrawShadows() {
+  framesLeft = FRAMES;
+}
+
 /** Another number means that the scene can look different. */
 export function sceneVersion() {
   return version;
