@@ -22,6 +22,8 @@ import {
   type SceneData,
   type SceneObject,
 } from "../scene/types";
+import { checkTrackObjects, parseSequence } from "../sequence/schema";
+import { emptySequence } from "../sequence/values";
 import { orthographicViews } from "../store/useEditorStore";
 import {
   anyText,
@@ -289,10 +291,20 @@ function sceneData(value: unknown, warnings: string[]): SceneData {
       warnings,
     ),
     film: parseFilm(data.film, "scene.film"),
+    sequence: readOr(
+      () => parseSequence(data.sequence, "scene.sequence", warnings),
+      () => emptySequence,
+      warnings,
+    ),
   };
   checkHierarchy(scene);
   checkMaterials(scene, warnings);
   checkCameras(scene, warnings);
+  checkTrackObjects(
+    scene.sequence,
+    (objectId) => Object.hasOwn(scene.objects, objectId),
+    warnings,
+  );
   return scene;
 }
 
@@ -332,6 +344,7 @@ function currentProject(
         0.05,
         20,
       ),
+      loop: flag(timeline.loop, "timeline.loop"),
     },
     metadata: metadata(data.metadata, "metadata"),
   };

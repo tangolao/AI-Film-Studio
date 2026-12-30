@@ -47,6 +47,11 @@ export function useNode(id: ObjectId | null): Object3D | undefined {
 type SavedCamera = { position: Vector; target: Vector };
 
 type ViewportApi = {
+  /** Finds the start or end mark of a movement in the timeline. */
+  pickMotion: (
+    clientX: number,
+    clientY: number,
+  ) => { clipId: string; end: "from" | "to" } | null;
   /** Finds the visible object at a position in the browser window. */
   pick: (clientX: number, clientY: number) => ObjectId | null;
   /** Finds the visible object and the part of its model at a position. */
@@ -82,6 +87,8 @@ export const viewportRuntime: {
   renderFrame: ((time: number, width: number, height: number) => string) | null;
   /** Groups of icons that the user can click. */
   marks: Set<Object3D>;
+  /** The start and end marks of movements in the timeline. */
+  motionMarks: Object3D | null;
   draw: (() => void) | null;
 } = {
   api: null,
@@ -90,5 +97,6 @@ export const viewportRuntime: {
   capture: null,
   renderFrame: null,
   marks: new Set(),
+  motionMarks: null,
   draw: null,
 };

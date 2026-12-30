@@ -1,5 +1,7 @@
+import { framePosition, playSpan, toSeconds } from "../sequence/time";
 import { useEditor } from "../store/useEditorStore";
 import { usePlayback } from "../store/usePlaybackStore";
+import { useScene } from "../store/useSceneStore";
 import {
   currentDuration,
   currentShotIndex,
@@ -7,11 +9,42 @@ import {
 } from "../store/useTimelineStore";
 import { shotStart } from "../timeline/timeline";
 
-const STEP = 0.1;
+/** Closer than this, the playhead is at the start of a shot. */
+const NEAR_START = 0.1;
 
+/** The moment of the frame that is on the screen. */
+function wholeFrame(time: number) {
+  const { fps } = useScene.getState().sequence;
+  const frame = Math.round(framePosition(time, fps));
+  return Math.min(currentDuration(), toSeconds(frame, fps));
+}
+
+/** Plays from the playhead, or from the start of the range outside of it. */
 export function togglePlayback() {
   const { playing, time, update } = usePlayback.getState();
-  update({ playing: !playing, time: time >= currentDuration() ? 0 : time });
+  if (playing) {
+    // Stop on a frame, so the picture is one that the film really has.
+    update({ playing: false, time: wholeFrame(time) });
+    return;
+  }
+  const { start, end } = playSpan(useScene.getState());
+  const isInside = time >= start && time < end;
+  update({ playing: true, time: isInside ? time : start });
+}
+
+/** Stops and goes back to where the playback range starts. */
+export function stopPlayback() {
+  const { start } = playSpan(useScene.getState());
+  usePlayback.getState().update({ time: start, playing: false });
+}
+
+export function restartPlayback() {
+  const { start } = playSpan(useScene.getState());
+  usePlayback.getState().update({ time: start, playing: true });
+}
+
+export function goToEnd() {
+  usePlayback.getState().update({ time: currentDuration(), playing: false });
 }
 
 export function goToStart() {
@@ -45,7 +78,7 @@ export function goToPreviousShot() {
   const shots = currentShots();
   const shot = currentShotIndex(time);
   // Go to the start of this shot first, like most video editors do.
-  const isAtStart = time - shotStart(shots, shot) < STEP;
+  const isAtStart = time - shotStart(shots, shot) < NEAR_START;
   goToShot(isAtStart ? Math.max(0, shot - 1) : shot);
 }
 
@@ -53,17 +86,4 @@ export function goToNextShot() {
   const shots = currentShots();
   const next = currentShotIndex(usePlayback.getState().time) + 1;
   goToShot(Math.min(shots.length - 1, next));
-}
-
-export function stepTime(direction: 1 | -1) {
-  const { time, update } = usePlayback.getState();
-  const next = Math.round((time + direction * STEP) * 100) / 100;
-  update({ time: Math.min(currentDuration(), Math.max(0, next)), playing: false });
-}
-
-/** Formats seconds as minutes, seconds, and hundredths: 00:05.00 */
-export function formatTime(time: number) {
-  const hundredths = Math.floor(time * 100 + 0.001);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(Math.floor(hundredths / 6000))}:${pad(Math.floor(hundredths / 100) % 60)}.${pad(hundredths % 100)}`;
 }

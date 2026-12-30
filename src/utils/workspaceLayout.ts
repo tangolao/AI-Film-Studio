@@ -11,7 +11,7 @@ export const panelLimits: Record<
 > = {
   scene: { min: 210, max: 480, initial: 260 },
   inspector: { min: 200, max: 450, initial: 280 },
-  timeline: { min: 130, max: 400, initial: 180 },
+  timeline: { min: 150, max: 700, initial: 290 },
 };
 
 export const defaultSizes: PanelSizes = {

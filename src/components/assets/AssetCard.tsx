@@ -28,11 +28,13 @@ import { applyLighting, setWorldImage } from "../../lighting/actions";
 import { addAsset } from "../../scene/actions";
 import { useAssets, useFileProblem } from "../../store/useAssetStore";
 import { useUi } from "../../store/useUiStore";
+import { setDraggedClip } from "../../sequence/clipDrag";
 import { contextMenu, openMenuBelow } from "../../utils/contextMenu";
 import { ASSET_DRAG_TYPE } from "../../utils/droppedFiles";
 import { formatSize } from "../../utils/formatSize";
 import AssetThumbnail from "./AssetThumbnail";
 import { assetKind } from "./categories";
+import ClipChips from "./ClipChips";
 
 /** What the button on the card does with an asset. */
 function mainAction(asset: AssetRecord) {
@@ -114,6 +116,7 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
   function startDrag(event: DragEvent) {
     event.dataTransfer.setData(ASSET_DRAG_TYPE, id);
     event.dataTransfer.effectAllowed = "copy";
+    if (model?.clips.length) setDraggedClip({ assetId: id, clip: null });
   }
 
   return (
@@ -121,6 +124,7 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
       className="asset-card"
       draggable={!problem}
       onDragStart={startDrag}
+      onDragEnd={() => setDraggedClip(null)}
       onContextMenu={contextMenu(name, menu)}
     >
       {/* The name button does the same for the keyboard. */}
@@ -150,6 +154,9 @@ export default function AssetCard({ asset }: { asset: AssetRecord }) {
               <span className="visually-hidden">, animated</span>
             )}
           </span>
+        )}
+        {asset.type === "model" && !problem && asset.model.clips.length > 0 && (
+          <ClipChips asset={asset} />
         )}
       </div>
       <div className="asset-buttons">

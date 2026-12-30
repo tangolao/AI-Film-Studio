@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import type { ModelAsset, ModelInfo } from "../assets/types";
 import { deleteWithCameras } from "../cinema/actions";
 import { edit } from "../history/history";
+import { shiftMotion } from "../sequence/objects";
 import { activeIdOf, useEditor } from "../store/useEditorStore";
 import { useLayout } from "../store/useLayoutStore";
 import { usePlayback } from "../store/usePlaybackStore";
@@ -223,6 +224,7 @@ export function duplicateSelection() {
     next = patchObject(next, id, {
       transform: { ...transform, position: [x + 1, y, z] },
     });
+    next = { ...next, sequence: shiftMotion(next.sequence, id, [1, 0, 0]) };
   }
   edit(`Duplicate ${describe(selectedIds())}`, next, { selection: newIds });
 }

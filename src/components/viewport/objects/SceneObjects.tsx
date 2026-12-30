@@ -1,12 +1,11 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
 import { applyShadowFlags, meshesIn } from "../../../lighting/shadows";
 import { motionOffset } from "../../../scene/motion";
 import { registerNode } from "../../../scene/runtime";
 import type { MotionId, ObjectId } from "../../../scene/types";
-import { usePlayback } from "../../../store/usePlaybackStore";
+import { useFrameUpdate } from "../../../sequence/runtime";
 import { useScene } from "../../../store/useSceneStore";
 import LightNode from "./LightNode";
 import ModelInstance from "./ModelInstance";
@@ -23,10 +22,10 @@ function MotionGroup({
 }) {
   const ref = useRef<Group>(null);
 
-  useFrame(() => {
-    const { time } = usePlayback.getState();
-    const { altitude } = useScene.getState().environment;
-    ref.current?.position.set(...motionOffset(motion, time, altitude));
+  useFrameUpdate(({ environment }, time) => {
+    ref.current?.position.set(
+      ...motionOffset(motion, time, environment.altitude),
+    );
   });
 
   return <group ref={ref}>{children}</group>;
@@ -59,7 +58,7 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
   );
   if (!object) return null;
 
-  const { transform, geometry, asset, light, motion, animation } = object;
+  const { transform, geometry, asset, light, motion } = object;
   const node = (
     <group
       ref={connect}
@@ -68,11 +67,11 @@ function SceneObjectNode({ id }: { id: ObjectId }) {
       scale={transform.scale}
       visible={object.visible}
     >
-      {light && <LightNode settings={light} />}
+      {light && <LightNode id={id} settings={light} />}
       {geometry && <PrimitiveMesh id={id} kind={geometry} />}
       {asset?.source === "builtin" && <Skimmer id={id} />}
       {asset?.source === "library" && (
-        <ModelInstance objectId={id} assetId={asset.id} animation={animation} />
+        <ModelInstance objectId={id} assetId={asset.id} />
       )}
       {object.childIds.map((childId) => (
         <SceneObjectNode key={childId} id={childId} />

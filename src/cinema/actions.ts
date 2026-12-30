@@ -16,8 +16,9 @@ import { findAsset } from "../store/useAssetStore";
 import { useEditor } from "../store/useEditorStore";
 import { usePlayback } from "../store/usePlaybackStore";
 import { useScene } from "../store/useSceneStore";
+import { currentDuration } from "../store/useTimelineStore";
 import { useUi } from "../store/useUiStore";
-import { durationOf, shotIndexAt, shotStart } from "../timeline/timeline";
+import { shotIndexAt, shotStart } from "../timeline/timeline";
 import { showShotView } from "../utils/playback";
 import { centerOffset, worldBox } from "./bounds";
 import {
@@ -549,7 +550,7 @@ export function previewMove(id: ObjectId) {
   const index = uses.includes(current) ? current : uses[0];
   const from = index === undefined ? 0 : shotStart(shots, index);
   const end =
-    index === undefined ? durationOf(shots) : from + shots[index].duration;
+    index === undefined ? currentDuration() : from + shots[index].duration;
   const start = from + camera.move.start;
   if (start >= end) {
     notify("The movement starts after the end of its shot. Make the shot longer.");
@@ -585,7 +586,7 @@ function changeShots(
   const scene = useScene.getState();
   edit(label, { ...scene, film: { ...scene.film, shots } }, options);
   // The playhead must stay inside a shorter film.
-  const end = durationOf(shots);
+  const end = currentDuration();
   if (now() > end) usePlayback.getState().update({ time: end });
 }
 

@@ -1,13 +1,11 @@
 import { useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import type { Group } from "three";
-import { usePlayback } from "../../../store/usePlaybackStore";
+import { useFrameUpdate } from "../../../sequence/runtime";
 
 /** The craft from the River Run scene, with its procedural movement. */
 export default function SkimmerModel() {
   const hull = useRef<Group>(null);
-  useFrame(() => {
-    const { time } = usePlayback.getState();
+  useFrameUpdate((_, time) => {
     if (hull.current)
       hull.current.rotation.set(
         0.04 * Math.cos(time * 3),

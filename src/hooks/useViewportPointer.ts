@@ -3,6 +3,7 @@ import type { MouseEvent, PointerEvent } from "react";
 import { objectMenu, viewportMenu } from "../commands/menus";
 import { select, selectedIds, toggleSelect } from "../scene/actions";
 import { viewportRuntime } from "../scene/runtime";
+import { editMotionEnd } from "../sequence/actions";
 import { usePlayback } from "../store/usePlaybackStore";
 import { useUi } from "../store/useUiStore";
 
@@ -29,6 +30,11 @@ export function useViewportPointer() {
   }
 
   function click(x: number, y: number, isAdding: boolean) {
+    const handle = viewportRuntime.api?.pickMotion(x, y);
+    if (handle) {
+      editMotionEnd(handle);
+      return;
+    }
     const id = viewportRuntime.api?.pick(x, y) ?? null;
     if (id) usePlayback.getState().update({ playing: false });
 

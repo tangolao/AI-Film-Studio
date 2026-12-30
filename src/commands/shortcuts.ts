@@ -12,6 +12,7 @@ const keyLabels: Record<string, string> = {
   ArrowRight: "→",
   Delete: "Del",
   Backspace: "⌫",
+  Enter: "↵",
 };
 
 /** The keys to show for a shortcut, such as ["Shift", "E"]. */
@@ -69,6 +70,12 @@ export function findShortcut(event: KeyboardEvent): CommandId | undefined {
         (!usesShift || shift === event.shiftKey),
     );
     if (!matches || command.isHidden?.()) continue;
+    if (command.isAvailable) {
+      if (!command.isAvailable()) continue;
+      // It keeps the key, also when it has nothing to do. Otherwise Delete in
+      // an empty timeline would delete the selected object.
+      return id;
+    }
     if (!command.isDisabled?.()) return id;
     disabledId ??= id;
   }

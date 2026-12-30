@@ -162,6 +162,7 @@ import { useScene } from "../store/useSceneStore";
 import { useTheme, type Theme } from "../store/useThemeStore";
 import { currentShotIndex, currentShots } from "../store/useTimelineStore";
 import { useUi } from "../store/useUiStore";
+import { stepFrame } from "../sequence/actions";
 import { exportImage } from "../utils/exportImage";
 import { exitFullscreen, toggleFullscreen } from "../utils/fullscreen";
 import {
@@ -170,12 +171,12 @@ import {
   goToShot,
   goToStart,
   resetCamera,
-  stepTime,
   togglePlayback,
 } from "../utils/playback";
 import type { PanelId } from "../utils/workspaceLayout";
 import { openAddMenu } from "./addMenu";
 import { openRecentMenu } from "./recentMenu";
+import { timelineCommands } from "./timelineCommands";
 import type {
   Command,
   CommandId,
@@ -378,6 +379,8 @@ function themeState(theme: Theme) {
  * menus, keyboard shortcuts, and shortcuts dialog all read this list.
  */
 const staticCommands: Record<StaticCommandId, Command> = {
+  // Shortcuts that depend on the timeline must be found first.
+  ...timelineCommands,
   "tool.select": toolCommand("select", "Select", MousePointer2, "Q"),
   "tool.translate": toolCommand("translate", "Move", Move, "W"),
   "tool.rotate": toolCommand("rotate", "Rotate", Rotate3d, "E"),
@@ -595,20 +598,20 @@ const staticCommands: Record<StaticCommandId, Command> = {
       currentShots().length - 1,
   },
   "playback.stepBack": {
-    label: "Back 0.1 seconds",
+    label: "Previous frame",
     group: "Playback",
     Icon: StepBack,
     shortcuts: [{ key: "ArrowLeft" }],
     repeats: true,
-    run: () => stepTime(-1),
+    run: () => stepFrame(-1),
   },
   "playback.stepForward": {
-    label: "Forward 0.1 seconds",
+    label: "Next frame",
     group: "Playback",
     Icon: StepForward,
     shortcuts: [{ key: "ArrowRight" }],
     repeats: true,
-    run: () => stepTime(1),
+    run: () => stepFrame(1),
   },
   "camera.focus": {
     label: "Focus on selection",

@@ -14,13 +14,23 @@ export const livePreview: {
   pose: PreviewPose;
 } = { canvas: null, pose: () => null };
 
-const thumbnails = new Map<HTMLCanvasElement, PreviewPose>();
+type Thumbnail = {
+  pose: PreviewPose;
+  /** The moment that the picture shows. Null is the playhead. */
+  time: () => number | null;
+};
+
+const thumbnails = new Map<HTMLCanvasElement, Thumbnail>();
 /** Pictures that are out of date. */
 const pending = new Set<HTMLCanvasElement>();
 
 /** Shows a camera in a canvas. The picture follows the scene after a pause. */
-export function registerThumbnail(canvas: HTMLCanvasElement, pose: PreviewPose) {
-  thumbnails.set(canvas, pose);
+export function registerThumbnail(
+  canvas: HTMLCanvasElement,
+  pose: PreviewPose,
+  time: Thumbnail["time"] = () => null,
+) {
+  thumbnails.set(canvas, { pose, time });
   pending.add(canvas);
   return () => {
     thumbnails.delete(canvas);
@@ -36,7 +46,12 @@ export function takeThumbnail() {
   const [canvas] = pending;
   if (!canvas) return null;
   pending.delete(canvas);
-  return { canvas, pose: thumbnails.get(canvas)?.() ?? null };
+  const thumbnail = thumbnails.get(canvas);
+  return {
+    canvas,
+    pose: thumbnail?.pose() ?? null,
+    time: thumbnail?.time() ?? null,
+  };
 }
 
 export function hasPendingThumbnails() {

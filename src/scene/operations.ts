@@ -1,6 +1,11 @@
 import { Matrix4, Vector3 } from "three";
 import { releaseReferences } from "../cinema/changes";
 import type { CameraData } from "../cinema/types";
+import {
+  changeMotionPoses,
+  copyTracks,
+  releaseTracks,
+} from "../sequence/objects";
 import { createGroup, createId, uniqueName } from "./factory";
 import { canSetParent, subtreeOf, topLevelOf } from "./hierarchy";
 import { transformUnderParent, worldMatrix } from "./matrices";
@@ -99,7 +104,7 @@ export function removeObjects(data: SceneData, ids: ObjectId[]): SceneData {
     for (const object of subtreeOf(data, id)) delete objects[object.id];
     next = { ...next, objects };
   }
-  return releaseReferences(data, removeUnusedMaterials(next));
+  return releaseTracks(releaseReferences(data, removeUnusedMaterials(next)));
 }
 
 /** Lets the copy of a camera look at the copy of its target. */
@@ -172,7 +177,7 @@ export function duplicateObjects(
     newIds.push(copyOf(id));
   }
 
-  return { data: next, newIds };
+  return { data: copyTracks(next, copies), newIds };
 }
 
 /**
@@ -196,6 +201,21 @@ export function moveObjects(
       object.parentId === parentId
         ? object.transform
         : transformUnderParent(next, id, parentId, time);
+    // The movements in the timeline also use the space of the parent.
+    const current = next;
+    const sequence =
+      object.parentId === parentId
+        ? next.sequence
+        : changeMotionPoses(next.sequence, id, (pose) => {
+            const { position, rotation } = transformUnderParent(
+              current,
+              id,
+              parentId,
+              time,
+              { ...pose, scale: object.transform.scale },
+            );
+            return { position, rotation };
+          });
 
     next = withSiblings(
       next,
@@ -206,7 +226,7 @@ export function moveObjects(
     const index = beforeId ? siblings.indexOf(beforeId) : -1;
     siblings.splice(index < 0 ? siblings.length : index, 0, id);
     next = withSiblings(next, parentId, siblings);
-    next = patchObject(next, id, { parentId, transform });
+    next = { ...patchObject(next, id, { parentId, transform }), sequence };
   }
   return next;
 }

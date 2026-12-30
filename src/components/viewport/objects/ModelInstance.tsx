@@ -1,7 +1,7 @@
-import { Component, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useFrame } from "@react-three/fiber";
-import { AnimationMixer, LoopOnce, LoopRepeat } from "three";
+import { AnimationClip, PropertyBinding, type Object3D } from "three";
+import { useShallow } from "zustand/react/shallow";
 import {
   createInstance,
   disposeInstance,
@@ -10,14 +10,18 @@ import {
 import { acquireModel, releaseModel } from "../../../assets/modelCache";
 import { AssetFileError } from "../../../assets/storage";
 import type { ModelAsset } from "../../../assets/types";
+import { refreshShadows } from "../../../lighting/shadowUpdates";
 import { bindMaterials } from "../../../materials/binder";
-import type { ClipSettings, ObjectId } from "../../../scene/types";
+import type { ObjectId } from "../../../scene/types";
+import { animationLayers, type PoseLayer } from "../../../sequence/evaluate";
+import { PosePlayer } from "../../../sequence/player";
+import { useFrameUpdate } from "../../../sequence/runtime";
 import {
   useAsset,
   useAssets,
   useFileProblem,
 } from "../../../store/useAssetStore";
-import { usePlayback } from "../../../store/usePlaybackStore";
+import { useScene } from "../../../store/useSceneStore";
 
 /** Shows where a model belongs while it loads or when its file is missing. */
 function Placeholder({ asset }: { asset?: ModelAsset }) {
@@ -74,43 +78,117 @@ function useModelCopy(asset?: ModelAsset): ModelCopy | null {
   return copy;
 }
 
-/** Shows a clip at the time of the timeline, so every frame is repeatable. */
-function ClipPlayer({
-  copy,
-  settings,
-}: {
-  copy: ModelCopy;
-  settings: ClipSettings;
-}) {
-  const { clip: name, speed, loop } = settings;
-  const player = useMemo(() => {
-    const clip = copy.clips.find((item) => item.name === name);
-    if (!clip) return null;
-    const mixer = new AnimationMixer(copy.scene);
-    const action = mixer.clipAction(clip);
-    action.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
-    action.clampWhenFinished = true;
-    return { clip, mixer, action };
-  }, [copy, name, loop]);
+/** Loads the models that other objects bring for their animations. */
+function useForeignClips(assetIds: string[]) {
+  const [clips, setClips] = useState<ReadonlyMap<string, AnimationClip[]>>(
+    new Map(),
+  );
+  const key = assetIds.join();
+  const records = useAssets((state) => state.records);
+  const hashes = key
+    .split(",")
+    .flatMap((id) => {
+      const asset = records[id];
+      return asset?.type === "model" ? [`${id}:${asset.fileHash}`] : [];
+    })
+    .join();
 
   useEffect(() => {
-    if (!player) return;
-    player.action.play();
+    let isActive = true;
+    const sources = hashes === "" ? [] : hashes.split(",");
+    for (const source of sources) {
+      const [id, hash] = source.split(":");
+      acquireModel(hash).then(
+        (model) => {
+          if (!isActive) return;
+          setClips((known) => new Map(known).set(id, model.clips));
+        },
+        // The timeline shows that the file of this clip is missing.
+        () => {},
+      );
+    }
     return () => {
-      // This also brings back the pose without animation.
-      player.mixer.stopAllAction();
+      isActive = false;
+      for (const source of sources) releaseModel(source.split(":")[1]);
     };
-  }, [player]);
+  }, [hashes]);
 
-  useFrame(() => {
-    if (!player) return;
-    const { duration } = player.clip;
-    const time = usePlayback.getState().time * speed;
-    player.action.paused = false;
-    player.action.enabled = true;
-    player.action.time =
-      loop && duration > 0 ? time % duration : Math.min(time, duration);
-    player.mixer.update(0);
+  return clips;
+}
+
+/** Another model can have bones that this one does not have. */
+function fitClip(clip: AnimationClip, root: Object3D) {
+  const tracks = clip.tracks.filter(({ name }) => {
+    const { nodeName } = PropertyBinding.parseTrackName(name);
+    return PropertyBinding.findNode(root, nodeName) !== null;
+  });
+  return tracks.length === clip.tracks.length
+    ? clip
+    : new AnimationClip(clip.name, clip.duration, tracks);
+}
+
+/**
+ * Shows the pose of the timeline. Without tracks, it is the clip of the object
+ * itself at the time of the film. Every frame is repeatable.
+ */
+function ClipPlayer({
+  copy,
+  objectId,
+  assetId,
+}: {
+  copy: ModelCopy;
+  objectId: ObjectId;
+  assetId: string;
+}) {
+  const foreignIds = useScene(
+    useShallow(({ sequence }) => [
+      ...new Set(
+        sequence.tracks
+          .filter((track) => track.objectId === objectId)
+          .flatMap((track) => track.clips)
+          .flatMap((clip) =>
+            clip.kind === "animation" && clip.source.assetId !== assetId
+              ? [clip.source.assetId]
+              : [],
+          ),
+      ),
+    ]),
+  );
+  const foreign = useForeignClips(foreignIds);
+  const player = useRef<PosePlayer | null>(null);
+  const fitted = useRef(new Map<AnimationClip, AnimationClip>());
+
+  useLayoutEffect(() => {
+    const next = new PosePlayer(copy.scene);
+    player.current = next;
+    fitted.current = new Map();
+    refreshShadows();
+    return () => {
+      player.current = null;
+      // This also brings back the pose without animation.
+      next.dispose();
+    };
+  }, [copy]);
+
+  // An animation that just loaded changes the picture.
+  useEffect(refreshShadows, [foreign]);
+
+  function findClip({ assetId: source, clip }: PoseLayer) {
+    if (source === null || source === assetId) {
+      return copy.clips.find(({ name }) => name === clip) ?? null;
+    }
+    const found = foreign.get(source)?.find(({ name }) => name === clip);
+    if (!found) return null;
+    let fit = fitted.current.get(found);
+    if (!fit) {
+      fit = fitClip(found, copy.scene);
+      fitted.current.set(found, fit);
+    }
+    return fit;
+  }
+
+  useFrameUpdate((scene, time) => {
+    player.current?.apply(animationLayers(scene, objectId, time), findClip);
   });
 
   return null;
@@ -119,7 +197,6 @@ function ClipPlayer({
 type Props = {
   objectId: ObjectId;
   assetId: string;
-  animation: ClipSettings | null;
 };
 
 /** Keeps the studio open when one model cannot be drawn. */
@@ -139,11 +216,7 @@ class ModelBoundary extends Component<{
 }
 
 /** Draws an imported model from the library. */
-export default function ModelInstance({
-  objectId,
-  assetId,
-  animation,
-}: Props) {
+export default function ModelInstance({ objectId, assetId }: Props) {
   const found = useAsset(assetId);
   const asset = found?.type === "model" ? found : undefined;
   return (
@@ -151,7 +224,7 @@ export default function ModelInstance({
       key={asset?.fileHash}
       fallback={<Placeholder asset={asset} />}
     >
-      <Model objectId={objectId} asset={asset} animation={animation} />
+      <Model objectId={objectId} asset={asset} />
     </ModelBoundary>
   );
 }
@@ -159,11 +232,9 @@ export default function ModelInstance({
 function Model({
   objectId,
   asset,
-  animation,
 }: {
   objectId: ObjectId;
   asset?: ModelAsset;
-  animation: ClipSettings | null;
 }) {
   const copy = useModelCopy(asset);
 
@@ -172,12 +243,12 @@ function Model({
     [copy, objectId],
   );
 
-  if (!copy) return <Placeholder asset={asset} />;
+  if (!copy || !asset) return <Placeholder asset={asset} />;
   return (
     <>
       {/* The model cache frees the shared parts. */}
       <primitive object={copy.scene} dispose={null} />
-      {animation && <ClipPlayer copy={copy} settings={animation} />}
+      <ClipPlayer copy={copy} objectId={objectId} assetId={asset.id} />
     </>
   );
 }

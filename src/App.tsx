@@ -22,6 +22,7 @@ import { useApplyTheme } from "./hooks/useApplyTheme";
 import { useResizablePanels } from "./hooks/useResizablePanels";
 import { useSaveOnLeave } from "./hooks/useSaveOnLeave";
 import { useShortcuts } from "./hooks/useShortcuts";
+import { useTimelineFocus } from "./hooks/useTimelineFocus";
 import { prefersReducedMotion } from "./utils/motion";
 
 import "./App.css";
@@ -34,6 +35,7 @@ export default function App() {
   const { getHandleProps } = useResizablePanels(studioRef);
   useApplyTheme();
   useShortcuts();
+  useTimelineFocus();
   useSaveOnLeave();
 
   useGSAP(

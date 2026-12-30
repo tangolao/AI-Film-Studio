@@ -1,12 +1,12 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { worldMatrix } from "../scene/matrices";
 import type { ObjectId, SceneData, Vector } from "../scene/types";
-import { shotIndexAt, shotStart } from "../timeline/timeline";
+import { shotIndexAt, shotStart, TIME_ERROR } from "../timeline/timeline";
+import { ease } from "./easing";
 import { blurStrength, halfHeight, ratioOf } from "./lens";
 import type {
   CameraData,
   CameraMove,
-  Easing,
   Projection,
   Shot,
   Viewpoint,
@@ -37,17 +37,9 @@ export type CameraPose = {
   blur: { strength: number; max: number } | null;
 };
 
-const UP = new Vector3(0, 1, 0);
+export { ease };
 
-export function ease(easing: Easing, value: number) {
-  const time = Math.min(1, Math.max(0, value));
-  if (easing === "in") return time * time;
-  if (easing === "out") return 1 - (1 - time) ** 2;
-  if (easing === "inOut") {
-    return time < 0.5 ? 2 * time * time : 1 - 2 * (1 - time) ** 2;
-  }
-  return time;
-}
+const UP = new Vector3(0, 1, 0);
 
 /** The rotation of a camera that looks from one point to another. */
 export function lookRotation(from: Vector3, to: Vector3) {
@@ -118,7 +110,7 @@ export function cameraClock({ film }: SceneData, id: ObjectId, time: number) {
   for (const { cameraId, duration } of film.shots) {
     if (cameraId === id) {
       isUsed = true;
-      if (start <= time) clock = time - start;
+      if (start <= time + TIME_ERROR) clock = Math.max(0, time - start);
     }
     start += duration;
   }

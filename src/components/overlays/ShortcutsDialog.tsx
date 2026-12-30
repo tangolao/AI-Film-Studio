@@ -10,6 +10,7 @@ const groups: CommandGroup[] = [
   "Tools",
   "Object",
   "Playback",
+  "Timeline",
   "Camera",
   "View",
   "File",
@@ -23,6 +24,9 @@ const mouseActions = [
   ["Pan the camera", "Right-drag"],
   ["Open a menu", "Right-click"],
   ["Reset a panel size", "Double-click its edge"],
+  ["Zoom the timeline", "Ctrl or ⌘ and scroll"],
+  ["Copy a clip while dragging", "Alt-drag"],
+  ["Stop a drag", "Esc"],
 ];
 
 function ShortcutsList() {

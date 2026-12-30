@@ -3,6 +3,7 @@ import { resetTransforms, setTransformValue } from "../../scene/actions";
 import { defaultTransform } from "../../scene/factory";
 import { MIN_SCALE } from "../../scene/matrices";
 import type { SceneObject, TransformKey, Vector } from "../../scene/types";
+import { useIsMoved } from "../../sequence/useIsMoved";
 import CommandButton from "../controls/CommandButton";
 import NumberField from "../controls/NumberField";
 
@@ -94,12 +95,19 @@ function TransformRow({
 }
 
 export default function TransformSection({ object, locked }: Props) {
+  const isMoved = useIsMoved(object.id);
   return (
     <section className="inspector-section" aria-labelledby="transform-title">
       <div className="section-title">
         <h3 id="transform-title">Transform</h3>
         <CommandButton id="object.reset" />
       </div>
+      {isMoved && (
+        <p className="hint">
+          The timeline moves this object now. These values are its place without
+          the timeline. Select the motion clip to change the movement.
+        </p>
+      )}
       {rows.map((row) => (
         <TransformRow
           // A new object must not keep the text of the last one.

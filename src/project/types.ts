@@ -9,7 +9,7 @@ import type { View } from "../store/useEditorStore";
  */
 
 export const PROJECT_FORMAT = "ai-film-studio-project";
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export type CameraSettings = {
   view: View;
@@ -22,6 +22,8 @@ export type CameraSettings = {
 
 export type TimelineSettings = {
   playbackSpeed: number;
+  /** Starts again at the end of the playback range. */
+  loop: boolean;
 };
 
 export type Project = {

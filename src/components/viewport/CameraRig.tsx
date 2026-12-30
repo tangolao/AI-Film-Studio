@@ -22,13 +22,14 @@ import {
 } from "three";
 import type { Viewpoint } from "../../cinema/types";
 import { partOfMesh } from "../../materials/binder";
-import { isVisible } from "../../scene/hierarchy";
 import { getNode, viewportRuntime } from "../../scene/runtime";
 import type { ObjectId } from "../../scene/types";
+import { visibleAt } from "../../sequence/evaluate";
 import CinemaView from "./CinemaView";
 import { poseOfView } from "./poseOfView";
 import { useEditor, type OrthographicView } from "../../store/useEditorStore";
-import { useShotIndex } from "../../store/usePlaybackStore";
+import type { MotionHandle } from "../../store/useSequenceView";
+import { usePlayback, useShotIndex } from "../../store/usePlaybackStore";
 import { useScene } from "../../store/useSceneStore";
 import { useShots } from "../../store/useTimelineStore";
 import { prefersReducedMotion } from "../../utils/motion";
@@ -198,6 +199,7 @@ export default function CameraRig() {
     function hitAt(clientX: number, clientY: number) {
       aim(clientX, clientY);
       const scene = useScene.getState();
+      const { time } = usePlayback.getState();
       // Icons are drawn over everything, so they come first.
       const { marks } = viewportRuntime;
       const [mark] = raycaster.intersectObjects([...marks], true);
@@ -208,7 +210,7 @@ export default function CameraRig() {
       for (const { object } of raycaster.intersectObjects(roots, true)) {
         const id = objectIdOf(object);
         // Three.js also finds hidden objects, so skip them here.
-        if (id && isVisible(scene, id)) return { id, mesh: object };
+        if (id && visibleAt(scene, id, time)) return { id, mesh: object };
       }
       return null;
     }
@@ -221,6 +223,21 @@ export default function CameraRig() {
         return point && point.distanceTo(raycaster.ray.origin) < MAX_DROP
           ? point.toArray()
           : null;
+      },
+
+      pickMotion(clientX, clientY) {
+        aim(clientX, clientY);
+        const targets: Object3D[] = [];
+        viewportRuntime.motionMarks?.traverse((item) => {
+          if (item.userData.motionHandle) targets.push(item);
+        });
+        const [hit] = raycaster.intersectObjects(targets, true);
+        let item: Object3D | null = hit?.object ?? null;
+        for (; item; item = item.parent) {
+          const { motionHandle } = item.userData;
+          if (motionHandle) return motionHandle as MotionHandle;
+        }
+        return null;
       },
 
       pick(clientX, clientY) {

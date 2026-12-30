@@ -1,9 +1,11 @@
-import { Eye, FileSearch, Scaling } from "lucide-react";
+import { Eye, FileSearch, PersonStanding, Scaling } from "lucide-react";
 import { modelSize } from "../../assets/analyzeModel";
 import { askRelinkAsset } from "../../assets/assetActions";
 import { fitModelSize, setAnimation } from "../../scene/actions";
 import type { SceneObject } from "../../scene/types";
+import { addTrack, moveAnimationToTimeline } from "../../sequence/actions";
 import { useAsset, useAssets, useFileProblem } from "../../store/useAssetStore";
+import { useScene } from "../../store/useSceneStore";
 import { formatLength, formatNumber } from "../../utils/formatSize";
 import Slider from "../controls/Slider";
 
@@ -15,6 +17,11 @@ export default function ModelSection({ object, assetId, locked }: Props) {
   const asset = found?.type === "model" ? found : undefined;
   const problem = useFileProblem(asset);
   const { id, animation, transform } = object;
+  const hasTracks = useScene(({ sequence }) =>
+    sequence.tracks.some(
+      ({ kind, objectId }) => kind === "animation" && objectId === id,
+    ),
+  );
 
   if (!asset) {
     return (
@@ -130,6 +137,25 @@ export default function ModelSection({ object, assetId, locked }: Props) {
               </label>
               <p className="hint">The clip moves with the timeline.</p>
             </>
+          )}
+          {hasTracks ? (
+            <p className="hint">
+              This object has an animation track. Its clips play over the clip
+              here.
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                animation
+                  ? moveAnimationToTimeline(id)
+                  : void addTrack("animation", id)
+              }
+            >
+              <PersonStanding size={16} aria-hidden="true" />
+              {animation ? "Copy the clip to the timeline" : "Add animation track"}
+            </button>
           )}
         </>
       )}

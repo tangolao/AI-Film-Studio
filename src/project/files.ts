@@ -124,10 +124,14 @@ async function importPackage(file: File): Promise<boolean> {
   useUi.getState().notify(`Reading ${file.name}`);
   try {
     const content = await readPackage(new Uint8Array(await file.arrayBuffer()));
-    return await openImportedProject(content.project, async (project) => {
-      const newIds = await addPackedAssets(content.assets);
-      return replaceAssetIds(project, newIds);
-    });
+    return await openImportedProject(
+      content.project,
+      async (project) => {
+        const newIds = await addPackedAssets(content.assets);
+        return replaceAssetIds(project, newIds);
+      },
+      content.warnings,
+    );
   } catch (error) {
     await refuse(error);
     return false;

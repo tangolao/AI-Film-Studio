@@ -11,12 +11,14 @@ import { findHdriHash } from "../../assets/hdriFiles";
 import { cameraPose, filmPose, type CameraPose } from "../../cinema/evaluate";
 import { exportFrame } from "../../cinema/exportFrame";
 import { CameraPair, poseBlur, projectBlur } from "../../cinema/runtime";
-import { refreshShadows } from "../../lighting/shadowUpdates";
+import { redrawShadows, refreshShadows } from "../../lighting/shadowUpdates";
 import { reportHdriError } from "../../lighting/stage";
 import { World } from "../../lighting/world";
 import { SceneRenderer } from "../../rendering/sceneRenderer";
 import { qualityProfiles } from "../../rendering/settings";
 import { viewportRuntime } from "../../scene/runtime";
+import { sceneAt } from "../../sequence/evaluate";
+import { applyFrame } from "../../sequence/runtime";
 import { useAssets } from "../../store/useAssetStore";
 import { useEditor } from "../../store/useEditorStore";
 import { usePlayback } from "../../store/usePlaybackStore";
@@ -121,8 +123,15 @@ export default function RenderLoop({ content, helpers }: Props) {
 
     const isCameraView = () => useEditor.getState().view === "camera";
 
-    function viewOf(pose: CameraPose, cameras: CameraPair, ratio: number) {
-      const data = useScene.getState();
+    const now = () => usePlayback.getState().time;
+
+    function viewOf(
+      pose: CameraPose,
+      cameras: CameraPair,
+      ratio: number,
+      time = now(),
+    ) {
+      const data = sceneAt(useScene.getState(), time);
       return {
         camera: cameras.apply(pose, ratio),
         data,
@@ -132,6 +141,8 @@ export default function RenderLoop({ content, helpers }: Props) {
     }
 
     function captureView(pose: CameraPose, width: number, height: number) {
+      // The picture must show exactly the frame at the playhead.
+      applyFrame(now());
       const view = viewOf(pose, exportCameras, width / height);
       return renderer.current?.capture(view, width, height) ?? null;
     }
@@ -180,13 +191,20 @@ export default function RenderLoop({ content, helpers }: Props) {
       if (!current) return;
       const profile = qualityProfiles[usePreferences.getState().previewQuality];
       const { size } = get();
-      small.draw((canvas, pose, length) => {
+      small.draw((canvas, pose, length, time) => {
         const ratio = pose.aspect ?? size.width / size.height;
         const width = Math.round(ratio >= 1 ? length : length * ratio);
         const height = Math.round(ratio >= 1 ? length / ratio : length);
         if (canvas.width !== width) canvas.width = width;
         if (canvas.height !== height) canvas.height = height;
-        current.renderSmall(viewOf(pose, smallCameras, ratio), profile, canvas);
+        const isOther = time !== null && time !== now();
+        if (isOther) applyFrame(time);
+        const view = viewOf(pose, smallCameras, ratio, time ?? undefined);
+        current.renderSmall(view, profile, canvas, isOther);
+        if (isOther) {
+          applyFrame(now());
+          redrawShadows();
+        }
       }, profile.heavyEffects);
       if (small.isDone()) current.freeSmall();
 
@@ -197,7 +215,7 @@ export default function RenderLoop({ content, helpers }: Props) {
         return;
       }
       const { camera } = get();
-      const data = useScene.getState();
+      const data = sceneAt(useScene.getState(), now());
       const isPerspective = "isPerspectiveCamera" in camera;
       current.render(
         { camera, data, isPerspective, blur: projectBlur(data.render, freePose().focus) },

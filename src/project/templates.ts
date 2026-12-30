@@ -66,6 +66,22 @@ export const templates: Record<
     label: "Garden film",
     description: "Golden hour with a crane, an orbit, and a tracking shot.",
   },
+  "talk-sequence": {
+    label: "Conversation on the timeline",
+    description: "30 seconds. Mia and Leo take turns, with dialogue markers.",
+  },
+  "cats-sequence": {
+    label: "Two cats on the move",
+    description: "20 seconds. Each cat walks on its own, and cameras follow.",
+  },
+  "walk-sequence": {
+    label: "Walk through the garden",
+    description: "15 seconds at golden hour, with a camera that goes along.",
+  },
+  "light-sequence": {
+    label: "Lighting sequence",
+    description: "15 seconds. A lamp turns on, and the night gets darker.",
+  },
 };
 
 function toProject(
@@ -91,7 +107,7 @@ function toProject(
       position,
       target,
     },
-    timeline: { playbackSpeed: 1 },
+    timeline: { playbackSpeed: 1, loop: false },
     metadata: { template },
   };
 }

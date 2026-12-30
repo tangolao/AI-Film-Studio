@@ -1,4 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import { objectMotion } from "../sequence/evaluate";
 import { motionOffset } from "./motion";
 import type { ObjectId, SceneData, SceneObject, Transform } from "./types";
 
@@ -39,6 +40,18 @@ function motionMatrix(data: SceneData, object: SceneObject, time: number) {
   return matrix;
 }
 
+/** The transform at a time, with the movement from the timeline. */
+function ownMatrix(data: SceneData, object: SceneObject, time: number) {
+  const motion = objectMotion(data, object.id, time);
+  return motion
+    ? new Matrix4().compose(
+        motion.position,
+        motion.quaternion,
+        new Vector3(...object.transform.scale),
+      )
+    : transformToMatrix(object.transform);
+}
+
 /** Calculates where an object is in the world from the scene data alone. */
 export function worldMatrix(
   data: SceneData,
@@ -49,20 +62,28 @@ export function worldMatrix(
   if (!object) return new Matrix4();
   return worldMatrix(data, object.parentId, time)
     .multiply(motionMatrix(data, object, time))
-    .multiply(transformToMatrix(object.transform));
+    .multiply(ownMatrix(data, object, time));
 }
 
-/** Finds the transform that keeps an object in place under a new parent. */
+/**
+ * Finds the transform that keeps an object in place under a new parent. It can
+ * also change another place of the object, such as the end of a movement.
+ */
 export function transformUnderParent(
   data: SceneData,
   id: ObjectId,
   parentId: ObjectId | null,
   time: number,
+  transform: Transform = data.objects[id].transform,
 ): Transform {
-  const parent = worldMatrix(data, parentId, time).multiply(
-    motionMatrix(data, data.objects[id], time),
-  );
+  const object = data.objects[id];
+  const hover = motionMatrix(data, object, time);
+  const parent = worldMatrix(data, parentId, time).multiply(hover);
   return matrixToTransform(
-    parent.invert().multiply(worldMatrix(data, id, time)),
+    parent
+      .invert()
+      .multiply(worldMatrix(data, object.parentId, time))
+      .multiply(hover)
+      .multiply(transformToMatrix(transform)),
   );
 }

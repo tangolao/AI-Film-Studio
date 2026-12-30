@@ -40,7 +40,7 @@ type ShotPlan = {
   flight?: number;
 };
 
-function idOf({ objects }: SceneData, name: string): ObjectId {
+export function idOf({ objects }: SceneData, name: string): ObjectId {
   const object = Object.values(objects).find((item) => item.name === name);
   if (!object) throw new Error(`There is no ${name} in this scene.`);
   return object.id;
@@ -87,7 +87,7 @@ function withCamera(scene: SceneData, plan: CameraPlan): SceneData {
 }
 
 /** Adds cameras and cuts them together. */
-function withFilm(cameras: CameraPlan[], shots: ShotPlan[]) {
+export function withFilm(cameras: CameraPlan[], shots: ShotPlan[]) {
   return (start: SceneData): SceneData => {
     const scene = cameras.reduce(withCamera, start);
     return {
@@ -128,8 +128,8 @@ const emptyRoom = livingRoom().filter(
 
 /** The height of the eyes of the starter person. */
 const EYES = 1.32;
-const FACE: Vector = [0, EYES, 0.18];
-const CAT_FACE: Vector = [0, 0.42, 0.16];
+export const FACE: Vector = [0, EYES, 0.18];
+export const CAT_FACE: Vector = [0, 0.42, 0.16];
 
 export const filmScenes = {
   conversation: {

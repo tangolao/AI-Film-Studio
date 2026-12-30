@@ -16,6 +16,7 @@ import Slider from "../controls/Slider";
 import MaterialSection from "./MaterialSection";
 import ObjectSection from "./ObjectSection";
 import RenderTab from "./RenderTab";
+import TimelineTab from "./TimelineTab";
 import WorldTab from "./WorldTab";
 
 function SceneSection() {
@@ -75,6 +76,7 @@ const tabLabels: Record<InspectorTab, string> = {
   material: "Material",
   world: "World",
   render: "Render",
+  timeline: "Timeline",
 };
 
 export default function Inspector() {
@@ -129,6 +131,7 @@ export default function Inspector() {
         {tab === "material" && <MaterialSection />}
         {tab === "world" && <WorldTab />}
         {tab === "render" && <RenderTab />}
+        {tab === "timeline" && <TimelineTab />}
       </div>
     </aside>
   );
